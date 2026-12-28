@@ -16,6 +16,10 @@ val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localProperties.load(FileInputStream(localPropertiesFile))
 }
+// Android 14–17 专用变体：同一套代码以 minSdk 34 再打一套包
+val android14MinSdk = 34
+val releaseAndroid14BuildType = "releaseAndroid14"
+val fullReleaseAndroid14BuildType = "fullReleaseAndroid14"
 android {
     namespace = "com.yichao.evilgodxu"
     defaultConfig {
@@ -53,6 +57,24 @@ android {
         create("fullRelease") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
+            optimization {
+                enable = true
+            }
+            signingConfig = signingConfigs.getByName("release")
+        }
+        create(releaseAndroid14BuildType) {
+            initWith(getByName("release"))
+            matchingFallbacks.clear()
+            matchingFallbacks += listOf("release")
+            optimization {
+                enable = true
+            }
+            signingConfig = signingConfigs.getByName("release")
+        }
+        create(fullReleaseAndroid14BuildType) {
+            initWith(getByName("fullRelease"))
+            matchingFallbacks.clear()
+            matchingFallbacks += listOf("fullRelease", "release")
             optimization {
                 enable = true
             }
@@ -116,9 +138,13 @@ val nativeSizeBudget = mapOf(
 val nativeSizeBudgetLean = nativeSizeBudget + ("libechotide_codec.so" to 64 * 1024)
 val leanApkName = "EchoTideMusic-$apkVersionName-arm64-v8a.apk"
 val fullApkName = "EchoTideMusic-$apkVersionName-full-arm64-v8a.apk"
+val leanAndroid14ApkName = "EchoTideMusic-$apkVersionName-android14-arm64-v8a.apk"
+val fullAndroid14ApkName = "EchoTideMusic-$apkVersionName-full-android14-arm64-v8a.apk"
 val nativeSizeCheckTasks = mapOf(
     "Release" to Triple("release", leanApkName, nativeSizeBudgetLean),
     "FullRelease" to Triple("fullRelease", fullApkName, nativeSizeBudget),
+    "ReleaseAndroid14" to Triple(releaseAndroid14BuildType, leanAndroid14ApkName, nativeSizeBudgetLean),
+    "FullReleaseAndroid14" to Triple(fullReleaseAndroid14BuildType, fullAndroid14ApkName, nativeSizeBudget),
 ).map { (variantSuffix, spec) ->
     val (buildDirName, apkName, budget) = spec
     val apkFile = layout.buildDirectory.file("outputs/apk/$buildDirName/$apkName")
@@ -148,55 +174,98 @@ val nativeSizeCheckTasks = mapOf(
     }
 }
 val checkNativeSize = tasks.register("checkNativeSize") {
-    description = "校验标准版与 Full 版原生库体积预算，并确认 Full 版解码库确实包含自研有损核"
+    description = "校验两套发布包（通用版 / Android 14 专用版）的原生库体积预算，并确认 Full 版解码库确实包含自研有损核"
     dependsOn(nativeSizeCheckTasks)
-    val leanApk = layout.buildDirectory.file("outputs/apk/release/$leanApkName")
-    val fullApk = layout.buildDirectory.file("outputs/apk/fullRelease/$fullApkName")
+    val apkPairs = listOf(
+        layout.buildDirectory.file("outputs/apk/release/$leanApkName") to
+            layout.buildDirectory.file("outputs/apk/fullRelease/$fullApkName"),
+        layout.buildDirectory.file("outputs/apk/$releaseAndroid14BuildType/$leanAndroid14ApkName") to
+            layout.buildDirectory.file("outputs/apk/$fullReleaseAndroid14BuildType/$fullAndroid14ApkName"),
+    )
     doLast {
-        val codecSizes = listOf(leanApk, fullApk).map { apkProvider ->
-            val apk = apkProvider.get().asFile
-            val codecSize = ZipFile(apk).use { zip ->
-                val entry = zip.getEntry("lib/arm64-v8a/libechotide_codec.so")
-                    ?: throw GradleException("${apk.name} 缺少 libechotide_codec.so")
-                entry.size
+        apkPairs.forEach { (leanApk, fullApk) ->
+            val lean = leanApk.get().asFile
+            val full = fullApk.get().asFile
+            val codecSizes = listOf(lean, full).map { apk ->
+                val codecSize = ZipFile(apk).use { zip ->
+                    val entry = zip.getEntry("lib/arm64-v8a/libechotide_codec.so")
+                        ?: throw GradleException("${apk.name} 缺少 libechotide_codec.so")
+                    entry.size
+                }
+                apk.name to codecSize
             }
-            apk.name to codecSize
-        }
-        if (codecSizes[1].second <= codecSizes[0].second) {
-            throw GradleException(
-                "Full 版解码库 ${codecSizes[1].second} 字节未大于标准版 ${codecSizes[0].second} 字节，有损核开关可能未生效",
-            )
+            if (codecSizes[1].second <= codecSizes[0].second) {
+                throw GradleException(
+                    "Full 版解码库 ${codecSizes[1].second} 字节未大于标准版 ${codecSizes[0].second} 字节，有损核开关可能未生效",
+                )
+            }
         }
     }
 }
 androidComponents {
     finalizeDsl { extension ->
-        // Baseline Profile 插件按 fullRelease 派生辅助构建类型时会复制 [release, fullRelease]，
-        // 调整顺序确保这些变体仍消费 Full 版 :core:audio。
+        // Baseline Profile 插件按发布构建类型派生辅助构建类型，调整顺序确保它们仍消费正确的解码核。
         listOf("nonMinifiedFullRelease", "benchmarkFullRelease").forEach { name ->
             extension.buildTypes.getByName(name).matchingFallbacks.apply {
                 clear()
                 addAll(listOf("fullRelease", "release"))
             }
         }
+        listOf("nonMinifiedFullReleaseAndroid14", "benchmarkFullReleaseAndroid14").forEach { name ->
+            extension.buildTypes.getByName(name).matchingFallbacks.apply {
+                clear()
+                addAll(listOf("fullReleaseAndroid14", "fullRelease", "release"))
+            }
+        }
+        listOf("nonMinifiedReleaseAndroid14", "benchmarkReleaseAndroid14").forEach { name ->
+            extension.buildTypes.getByName(name).matchingFallbacks.apply {
+                clear()
+                addAll(listOf("releaseAndroid14", "release"))
+            }
+        }
     }
     beforeVariants(selector().all()) { variant ->
-        (variant as HasUnitTestBuilder).enableUnitTest = true
+        if (variant.name.endsWith("Android14")) {
+            variant.minSdk = android14MinSdk
+            (variant as? HasUnitTestBuilder)?.enableUnitTest = false
+        } else {
+            (variant as HasUnitTestBuilder).enableUnitTest = true
+        }
     }
     onVariants(selector().all()) { variant ->
-        val apkName = if (variant.buildType == "fullRelease") fullApkName else leanApkName
+        val apkName = when (variant.buildType) {
+            "fullRelease" -> fullApkName
+            fullReleaseAndroid14BuildType -> fullAndroid14ApkName
+            releaseAndroid14BuildType -> leanAndroid14ApkName
+            else -> leanApkName
+        }
         variant.outputs.forEach { output ->
             output.outputFileName.set(apkName)
         }
     }
 }
-tasks.matching { it.name == "assembleRelease" || it.name == "assembleFullRelease" }.configureEach {
-    finalizedBy(if (name == "assembleRelease") "checkReleaseNativeSize" else "checkFullReleaseNativeSize")
+tasks.matching {
+    it.name in setOf("assembleRelease", "assembleFullRelease", "assembleReleaseAndroid14", "assembleFullReleaseAndroid14")
+}.configureEach {
+    finalizedBy(
+        when (name) {
+            "assembleRelease" -> "checkReleaseNativeSize"
+            "assembleFullRelease" -> "checkFullReleaseNativeSize"
+            "assembleReleaseAndroid14" -> "checkReleaseAndroid14NativeSize"
+            else -> "checkFullReleaseAndroid14NativeSize"
+        }
+    )
 }
 tasks.register("assembleReleaseAll") {
     group = "build"
-    description = "一次构建标准版与 Full 版发布 APK，并执行两套原生库体积门禁"
-    dependsOn("assembleRelease", "assembleFullRelease", checkNativeSize)
+    description = "一次构建通用版与 Android 14 专用版共四个发布 APK，并执行原生库体积门禁"
+    dependsOn(
+        "assembleRelease",
+        "assembleFullRelease",
+        "assembleReleaseAndroid14",
+        "assembleFullReleaseAndroid14",
+        checkNativeSize,
+    )
 }
 dependencies {
     androidTestImplementation(libs.androidx.test.runner)

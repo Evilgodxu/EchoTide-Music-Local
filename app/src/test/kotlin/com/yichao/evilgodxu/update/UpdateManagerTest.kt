@@ -38,6 +38,77 @@ class UpdateManagerTest {
     }
 
     @Test
+    fun `安卓14及以上优先选择14到17专用包`() {
+        val assets = listOf(
+            asset("EchoTideMusic-10.2.1-full-android14-arm64-v8a.apk"),
+            asset("EchoTideMusic-10.2.1-arm64-v8a.apk"),
+            asset("EchoTideMusic-10.2.1-full-arm64-v8a.apk"),
+            asset("EchoTideMusic-10.2.1-android14-arm64-v8a.apk"),
+        )
+
+        val standard = UpdateManager.selectApkAsset(assets, UpdateVariant.Standard, sdkInt = 34)
+        val full = UpdateManager.selectApkAsset(assets, UpdateVariant.Full, sdkInt = 35)
+
+        assertEquals("EchoTideMusic-10.2.1-android14-arm64-v8a.apk", standard?.name)
+        assertEquals("EchoTideMusic-10.2.1-full-android14-arm64-v8a.apk", full?.name)
+    }
+
+    @Test
+    fun `安卓12与13不选择14到17专用包`() {
+        val assets = listOf(
+            asset("EchoTideMusic-10.2.1-full-android14-arm64-v8a.apk"),
+            asset("EchoTideMusic-10.2.1-android14-arm64-v8a.apk"),
+            asset("EchoTideMusic-10.2.1-full-arm64-v8a.apk"),
+            asset("EchoTideMusic-10.2.1-arm64-v8a.apk"),
+        )
+
+        val standard = UpdateManager.selectApkAsset(assets, UpdateVariant.Standard, sdkInt = 33)
+        val full = UpdateManager.selectApkAsset(assets, UpdateVariant.Full, sdkInt = 31)
+
+        assertEquals("EchoTideMusic-10.2.1-arm64-v8a.apk", standard?.name)
+        assertEquals("EchoTideMusic-10.2.1-full-arm64-v8a.apk", full?.name)
+    }
+
+    @Test
+    fun `安卓14缺少专用包时回退通用包`() {
+        val assets = listOf(
+            asset("EchoTideMusic-10.2.1-full-arm64-v8a.apk"),
+            asset("EchoTideMusic-10.2.1-arm64-v8a.apk"),
+        )
+
+        assertEquals(
+            "EchoTideMusic-10.2.1-arm64-v8a.apk",
+            UpdateManager.selectApkAsset(assets, UpdateVariant.Standard, sdkInt = 36)?.name,
+        )
+        assertEquals(
+            "EchoTideMusic-10.2.1-full-arm64-v8a.apk",
+            UpdateManager.selectApkAsset(assets, UpdateVariant.Full, sdkInt = 36)?.name,
+        )
+    }
+
+    @Test
+    fun `汇总四包时按设备版本各取对应安装包`() {
+        val assets = listOf(
+            asset("EchoTideMusic-10.2.1-full-android14-arm64-v8a.apk", digest = "sha256:C34F"),
+            asset("EchoTideMusic-10.2.1-android14-arm64-v8a.apk", digest = "sha256:C34S"),
+            asset("EchoTideMusic-10.2.1-full-arm64-v8a.apk", digest = "sha256:C31F"),
+            asset("EchoTideMusic-10.2.1-arm64-v8a.apk", digest = "sha256:C31S"),
+        )
+
+        val android14 = UpdateManager.collectPackages(assets, sdkInt = 34)
+        val android12 = UpdateManager.collectPackages(assets, sdkInt = 32)
+
+        assertEquals(
+            listOf("EchoTideMusic-10.2.1-android14-arm64-v8a.apk", "EchoTideMusic-10.2.1-full-android14-arm64-v8a.apk"),
+            android14.map { it.downloadUrl.substringAfterLast('/') },
+        )
+        assertEquals(
+            listOf("EchoTideMusic-10.2.1-arm64-v8a.apk", "EchoTideMusic-10.2.1-full-arm64-v8a.apk"),
+            android12.map { it.downloadUrl.substringAfterLast('/') },
+        )
+    }
+
+    @Test
     fun `旧版非标准命名附件只供标准版回退不让完整版误装`() {
         val assets = listOf(asset("custom-release.apk"))
 

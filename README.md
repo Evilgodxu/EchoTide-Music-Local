@@ -62,12 +62,14 @@ Differences from the main branch:
 
 The two variants differ only in `:core:audio`'s CMake `ECHOTIDE_LOSSY_CODECS` switch. They share the same signature, version name and version code, and overwrite-install each other while keeping app data. The `echotide.lossyCodecs` property only enables in-house lossy cores for Debug instrumentation builds; runtime Kotlin code checks `NativeCodec.lossyCodecsBuilt`.
 
+In addition to the universal builds above (Android 12–17), there is a **dedicated Android 14–17 set**: `releaseAndroid14` and `fullReleaseAndroid14`, matching Standard and Full decoding capabilities while raising `minSdk` to 34 so legacy compatibility code can be trimmed further. All four APKs share the same signature, version name and version code and overwrite-install each other on Android 14+.
+
 The playback chain is `NativePlaybackEngine` → `PlaybackCore` → container demuxing → in-process decoding → `OutputSinkRouter` (`AudioTrack` shared output or USB exclusive isochronous output). `PlaybackMediaSession` talks directly to the platform `android.media.session.MediaSession`, and `PlaybackNotification` draws the media notification.
 
 ### In-App Updates
 
 - **Standalone release repository**: the update source is fixed to GitHub Releases of `Evilgodxu/EchoTide-Music-Local`; Releases in the main `EchoTide-Music` repository are never pulled by this edition, preventing the two editions from overwriting each other.
-- **Choose Standard or Full per update**: the update dialog lists both Standard (`EchoTideMusic-<versionName>-arm64-v8a.apk`) and Full (`EchoTideMusic-<versionName>-full-arm64-v8a.apk`) assets from the GitHub Release, pre-selecting the currently installed variant (via `NativeCodec.lossyCodecsBuilt`) and letting the user switch before downloading. If a release only has one of the two assets, the missing option is shown as unavailable or falls back to the provided package—Standard is never installed as Full.
+- **Choose Standard or Full per update**: the update dialog lists both Standard (`EchoTideMusic-<versionName>-arm64-v8a.apk`) and Full (`EchoTideMusic-<versionName>-full-arm64-v8a.apk`) assets from the GitHub Release, pre-selecting the currently installed variant (via `NativeCodec.lossyCodecsBuilt`) and letting the user switch before downloading. If a release only has one of the two assets, the missing option is shown as unavailable or falls back to the provided package—Standard is never installed as Full. On Android 14+ the updater prefers the `-android14` dedicated assets (`EchoTideMusic-<versionName>-android14-arm64-v8a.apk` / `EchoTideMusic-<versionName>-full-android14-arm64-v8a.apk`), falling back to the universal ones when absent; Android 12/13 only receive universal assets.
 - **SHA-256 verified install**: `UpdateManager` resolves and stores the download URLs and GitHub asset SHA-256 digests for both packages, verifies the hash after download and then launches the system installer. When the server provides no valid SHA-256 digest, in-app install is refused and the selected URL is offered in the browser instead.
 
 ## Native Layer and Size Budgets
@@ -187,10 +189,12 @@ pwsh tools/build-release.ps1
 
 APK outputs:
 
-- Standard: `app/build/outputs/apk/release/EchoTideMusic-<versionName>-arm64-v8a.apk`
-- Full: `app/build/outputs/apk/fullRelease/EchoTideMusic-<versionName>-full-arm64-v8a.apk`
+- Standard (universal, Android 12–17, minSdk 31): `app/build/outputs/apk/release/EchoTideMusic-<versionName>-arm64-v8a.apk`
+- Full (universal, Android 12–17, minSdk 31): `app/build/outputs/apk/fullRelease/EchoTideMusic-<versionName>-full-arm64-v8a.apk`
+- Standard (Android 14–17, minSdk 34): `app/build/outputs/apk/releaseAndroid14/EchoTideMusic-<versionName>-android14-arm64-v8a.apk`
+- Full (Android 14–17, minSdk 34): `app/build/outputs/apk/fullReleaseAndroid14/EchoTideMusic-<versionName>-full-android14-arm64-v8a.apk`
 
-The two release variants have separate CMake and output directories, are scheduled together in one Gradle build without deleting each other, and need no global property switching or manual copying. Each validates stripped native library sizes during its own build, and `assembleReleaseAll` also checks their codec library size difference. They share the same signature and overwrite-install each other.
+The four release variants have separate CMake and output directories, are scheduled together in one Gradle build without deleting each other, and need no global property switching or manual copying. Each validates stripped native library sizes during its own build, and `assembleReleaseAll` also checks their codec library size difference. They share the same signature and overwrite-install each other.
 
 For build speed, configuration cache, build cache, incremental compilation and parallel configuration are enabled, and KGP 2.5.0's local FUS build-finish scan (which adds roughly 10s per build finish) is disabled in `gradle.properties` (an `ATTENTION` notice for `kotlin.internal.collectFUSMetrics` in console output is expected). Measured on our workstation: ~**2.0s** for an up-to-date build with configuration cache hit, ~**4.25s** for an incremental build after editing one line in a single feature module, and ~**24.64s** for `clean assembleDebug` with build cache enabled. Full method and numbers: [Build performance report (Chinese)](docs/构建性能验证报告.md).
 
@@ -198,7 +202,7 @@ For build speed, configuration cache, build cache, incremental compilation and p
 
 Build, release, inspection and fixture scripts under `tools/` are maintained locally and are not part of this repository (Git-ignored), as are the libFLAC 1.5.0 / libopus 1.6.1 source snapshots used for benchmark builds under `Tmp/official-*`. All unit-test fixtures shipped with the repository are produced from deterministic synthetic signals, with no commercial audio.
 
-Maintainer note: Local Playback Edition Releases are published in the standalone repository `Evilgodxu/EchoTide-Music-Local`. Attach both Standard and Full APKs to each Release with the exact filenames above so in-app updates can offer both variants, and verify each asset's SHA-256 `digest` field is populated before publishing. Do not publish Local Playback Edition Releases to the main repository, to avoid clashing with the full version's updates.
+Maintainer note: Local Playback Edition Releases are published in the standalone repository `Evilgodxu/EchoTide-Music-Local`. Attach all four APKs to each Release with the exact filenames above so in-app updates can offer both variants and both API tiers, and verify each asset's SHA-256 `digest` field is populated before publishing. Do not publish Local Playback Edition Releases to the main repository, to avoid clashing with the full version's updates.
 
 ### Release Signing
 

@@ -50,7 +50,7 @@
 | 图标 | Material Symbols 路径内联为本地 `ImageVector` |
 | 自适应布局 | `core.ui` 内的窗口尺寸类计算并在 `XxxScreen` 统一下传 |
 | 生命周期 | androidx.lifecycle 2.11.1、activity-compose 1.13.1 |
-| 原生层 | NDK 30.0.16248370、CMake 4.4.5、C++23（`cxx_std_23`，关 GNU 扩展，`ANDROID_STL=c++_static`）；三个自研 so 职责见下文；仅构建 `arm64-v8a`，最低支持 Android 12（`minSdk 31`） |
+| 原生层 | NDK 30.0.16248370、CMake 4.4.5、C++23（`cxx_std_23`，关 GNU 扩展，`ANDROID_STL=c++_static`）；三个自研 so 职责见下文；仅构建 `arm64-v8a`，通用版最低支持 Android 12（`minSdk 31`），另有 Android 14–17 专用版（`minSdk 34`） |
 | 构建 | AGP 9.5.3、Gradle 9.9.4、JDK 21、compileSdk 37.2、refreshVersions；Release 优化走 AGP `optimization`，Baseline Profiles 由 `baselineprofile/` 生成并经 ProfileInstaller 安装 |
 
 ## 构建变体与解码能力
@@ -62,12 +62,14 @@
 
 两个变体只差 `:core:audio` 的 CMake `ECHOTIDE_LOSSY_CODECS` 开关，签名、版本名与版本码一致，可互相覆盖安装并保留应用数据。`echotide.lossyCodecs` 属性仅用于给 Debug 变体临时编入有损核做仪器测试，运行时 Kotlin 侧只判断 `NativeCodec.lossyCodecsBuilt`。
 
+在上述通用版（覆盖 Android 12–17）之外，还提供一套 **Android 14–17 专用版**：`releaseAndroid14` 与 `fullReleaseAndroid14`，解码能力分别对应标准版与完整版，但 `minSdk` 提高到 34，可裁剪更多旧系统兼容代码。四份包同签名、同版本名与版本码，Android 14+ 设备可在通用版与专用版之间直接覆盖安装。
+
 播放链路为 `NativePlaybackEngine` → `PlaybackCore` → 容器解复用 → 进程内解码 → `OutputSinkRouter`（`AudioTrack` 共享输出 / USB 独占等时输出二选一）；`PlaybackMediaSession` 直接使用平台 `android.media.session.MediaSession`，`PlaybackNotification` 绘制媒体通知。
 
 ### 应用内更新
 
 - **独立发布仓库**：更新源固定为 `Evilgodxu/EchoTide-Music-Local` 的 GitHub Release，主仓库 `EchoTide-Music` 的 Release 不会被本版拉取，避免两个版本互相覆盖。
-- **自主选择标准版 / 完整版**：更新弹窗同时列出 Release 中的标准版（`EchoTideMusic-<版本名>-arm64-v8a.apk`）与 Full 版（`EchoTideMusic-<版本名>-full-arm64-v8a.apk`）附件，默认选中当前安装版本（按 `NativeCodec.lossyCodecsBuilt` 判定），用户可在下载前自由切换。若某次 Release 只上传了其中一个附件，对应选项明确提示不可用或回退到已提供的包，不会把标准包当 Full 包安装。
+- **自主选择标准版 / 完整版**：更新弹窗同时列出 Release 中的标准版（`EchoTideMusic-<版本名>-arm64-v8a.apk`）与 Full 版（`EchoTideMusic-<版本名>-full-arm64-v8a.apk`）附件，默认选中当前安装版本（按 `NativeCodec.lossyCodecsBuilt` 判定），用户可在下载前自由切换。若某次 Release 只上传了其中一个附件，对应选项明确提示不可用或回退到已提供的包，不会把标准包当 Full 包安装。Android 14+ 设备会优先选取带 `-android14` 的 Android 14–17 专用包（`EchoTideMusic-<版本名>-android14-arm64-v8a.apk` / `EchoTideMusic-<版本名>-full-android14-arm64-v8a.apk`），专用包缺失时回退通用包；Android 12/13 只选通用包。
 - **哈希校验后安装**：`UpdateManager` 一次解析并缓存两个附件的下载地址与 GitHub 资产 SHA-256（`digest`），下载后核对哈希再拉起系统安装器；服务端未给出有效 SHA-256 时拒绝安装，改用浏览器打开所选附件地址。
 
 ## 原生层与体积预算
@@ -171,14 +173,16 @@ cd EchoTide-Music-Local
 # 调试包
 ./gradlew assembleDebug
 
-# 一条指令同时产出标准版 + Full 版发布包（需先配置签名，见下文）
+# 一条指令同时产出四份发布包（通用标准/Full + Android 14 标准/Full，需先配置签名）
 ./gradlew :app:assembleReleaseAll
-# Windows 也可直接运行包装脚本（额外检查两包时间戳晚于源码改动）
+# Windows 也可直接运行包装脚本（额外检查四包时间戳晚于源码改动）
 pwsh tools/build-release.ps1
 
 # 或单独构建其中一个发布包
 ./gradlew :app:assembleRelease
 ./gradlew :app:assembleFullRelease
+./gradlew :app:assembleReleaseAndroid14
+./gradlew :app:assembleFullReleaseAndroid14
 
 # 全量单元测试与全模块 lint
 ./gradlew testDebugUnitTest :core:model:test
@@ -187,10 +191,12 @@ pwsh tools/build-release.ps1
 
 APK 输出：
 
-- 标准版：`app/build/outputs/apk/release/EchoTideMusic-<versionName>-arm64-v8a.apk`
-- Full 版：`app/build/outputs/apk/fullRelease/EchoTideMusic-<versionName>-full-arm64-v8a.apk`
+- 通用标准版（Android 12–17，minSdk 31）：`app/build/outputs/apk/release/EchoTideMusic-<versionName>-arm64-v8a.apk`
+- 通用 Full 版（Android 12–17，minSdk 31）：`app/build/outputs/apk/fullRelease/EchoTideMusic-<versionName>-full-arm64-v8a.apk`
+- Android 14 标准版（Android 14–17，minSdk 34）：`app/build/outputs/apk/releaseAndroid14/EchoTideMusic-<versionName>-android14-arm64-v8a.apk`
+- Android 14 Full 版（Android 14–17，minSdk 34）：`app/build/outputs/apk/fullReleaseAndroid14/EchoTideMusic-<versionName>-full-android14-arm64-v8a.apk`
 
-两个发布变体有各自独立的 CMake 与输出目录，在同一次 Gradle 构建内调度、互不清除，也无需手工切换全局属性或复制改名。每个变体在构建时自动执行原生库体积门禁，`assembleReleaseAll` 额外核对两包解码库大小差异。两包签名一致，可直接互相覆盖安装。
+四个发布变体各有独立的 CMake 与输出目录，在同一次 Gradle 构建内调度、互不清除，也无需手工切换全局属性或复制改名。每个变体在构建时自动执行原生库体积门禁，`assembleReleaseAll` 额外核对两套解码库大小差异。四包签名一致，可直接互相覆盖安装。
 
 构建性能方面已启用配置缓存、构建缓存、增量编译与并行配置，并关闭了 KGP 2.5.0 在收尾阶段耗时约 10s 的本地 FUS 扫描（控制台出现 `kotlin.internal.collectFUSMetrics` 的 `ATTENTION` 提示属预期）。本机实测：配置缓存命中空跑约 **2.0s**、单 feature 改一行后增量构建约 **4.25s**、正常开构建缓存 `clean assembleDebug` 约 **24.64s**；方法与完整数据见 [构建性能验证报告](docs/构建性能验证报告.md)。
 
@@ -198,7 +204,7 @@ APK 输出：
 
 `tools/` 下的构建发布、巡检、基准构建与夹具生成脚本仅在本机使用，不再随仓库开源（已被 Git 忽略）；基准对照用的 libFLAC 1.5.0 / libopus 1.6.1 源码快照同样只放本机 `Tmp/official-*`。随仓库运行的单元测试夹具全部由确定性合成信号生成，无商业音频依赖。
 
-发布维护提示：本地播放版的 GitHub Release 发布在独立仓库 `Evilgodxu/EchoTide-Music-Local`，附件请保持上述两个精确文件名并同时上传标准版与 Full 版，应用内更新按文件名匹配双包；发布前确认两个资产的 SHA-256 `digest` 字段非空。请勿将本地播放版 Release 发到主仓库，避免与完整版更新冲突。
+发布维护提示：本地播放版的 GitHub Release 发布在独立仓库 `Evilgodxu/EchoTide-Music-Local`，附件请保持上述四个精确文件名并同时上传通用版两包与 Android 14 专用版两包，应用内更新按文件名与设备系统版本匹配；发布前确认四个资产的 SHA-256 `digest` 字段非空。请勿将本地播放版 Release 发到主仓库，避免与完整版更新冲突。
 
 ### 发布签名
 

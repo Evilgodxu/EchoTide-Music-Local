@@ -46,11 +46,12 @@
 
 ## 构建类型与原生变体
 
-- 发布侧有两种独立构建类型（签名与版本码一致，可互相覆盖安装不清数据）：
-  - `release`（标准版）：`:core:audio` CMake `ECHOTIDE_LOSSY_CODECS=OFF`，有损格式走平台 MediaCodec。
-  - `fullRelease`（完整版）：`:core:audio` CMake `ECHOTIDE_LOSSY_CODECS=ON`，编入自研 MP3 / Opus / AAC 核（AAC 基于裁剪的 FDK 解码子集）。Kotlin 侧只判断 `NativeCodec.lossyCodecsBuilt`。
-- `echotide.lossyCodecs`（默认 `false`）仅作用于 `debug` 变体，用于原生仪器测试临时开启有损核；Release 两包不读它。PowerShell 传 `-P` 参数须加引号：`"-Pechotide.lossyCodecs=true"`。
-- `fullRelease` 的 `matchingFallbacks` 让无同名变体的库模块回退 `release`；Baseline Profile 派生的 `nonMinifiedFullRelease` / `benchmarkFullRelease` 回退顺序在 `app/build.gradle.kts` 显式修正，改动时勿破坏顺序。
+- 发布侧有四种构建类型，按「解码能力 × 系统版本区间」划分（签名与版本码一致，可互相覆盖安装不清数据）：
+  - `release`（标准版，Android 12–17）：`:core:audio` CMake `ECHOTIDE_LOSSY_CODECS=OFF`，有损格式走平台 MediaCodec，`minSdk 31`。
+  - `fullRelease`（完整版，Android 12–17）：`:core:audio` CMake `ECHOTIDE_LOSSY_CODECS=ON`，编入自研 MP3 / Opus / AAC 核（AAC 基于裁剪的 FDK 解码子集），`minSdk 31`。Kotlin 侧只判断 `NativeCodec.lossyCodecsBuilt`。
+  - `releaseAndroid14` / `fullReleaseAndroid14`（Android 14–17 专用版）：分别在 `release` / `fullRelease` 基础上以 `VariantBuilder.minSdk = 34` 再打一套包，解码核与命名同上，用于更小体积与 API 34+ 专属优化。
+- `echotide.lossyCodecs`（默认 `false`）仅作用于 `debug` 变体，用于原生仪器测试临时开启有损核；Release 不读它。PowerShell 传 `-P` 参数须加引号：`"-Pechotide.lossyCodecs=true"`。
+- 非通用版构建类型的 `matchingFallbacks` 让无同名变体的库模块回退：`fullRelease` → `release`，`releaseAndroid14` → `release`，`fullReleaseAndroid14` → `fullRelease` → `release`；Baseline Profile 派生的 `nonMinifiedFullRelease` / `benchmarkFullRelease` 回退顺序在 `app/build.gradle.kts` 显式修正，改动时勿破坏顺序。
 
 ## 构建、测试与 Lint 命令
 
@@ -58,8 +59,9 @@
 
 - 模块单测：`./gradlew :模块:testDebugUnitTest`；纯 JVM 模块用 `:模块:test`；单条测试加 `--tests "包名.类名.方法名"`。
 - 跨模块/全量单测必须跑无模块前缀的 `./gradlew testDebugUnitTest :core:model:test`（不能拿 `:app:testDebugUnitTest` 当全量）。
-- 容器/解码/原生改动：跑 `:app:assembleDebug`，再用 `"-Pechotide.lossyCodecs=true"` 验一次 Debug；UI/资源/清单改动跑 `:app:assembleDebug`。发布构建跑 `./gradlew :app:assembleReleaseAll`（单包为 `:app:assembleRelease` / `:app:assembleFullRelease`），构建脚本或依赖变更另跑无模块前缀 `./gradlew lintDebug`。
-- Lint 要求所有模块 `lint-results-*.xml` 0 error / 0 warning（核对 XML，不只看任务退出码）。`checkReleaseBuilds = false`，发布前另跑 `./gradlew :app:lintRelease` 或 `./gradlew check`。
+- 容器/解码/原生改动：跑 `:app:assembleDebug`，再用 `"-Pechotide.lossyCodecs=true"` 验一次 Debug；UI/资源/清单改动跑 `:app:assembleDebug`。发布构建跑 `./gradlew :app:assembleReleaseAll`（单包为 `:app:assembleRelease` / `:app:assembleFullRelease` / `:app:assembleReleaseAndroid14` / `:app:assembleFullReleaseAndroid14`），构建脚本或依赖变更另跑无模块前缀 `./gradlew lintDebug`。
+- Lint 要求所有模块 `lint-results-*.xml` 0 error / 0 warning（核对 XML，不只看任务退出码）。`checkReleaseBuilds = false`，发布前另跑 `./gradlew :app:lintRelease :app:lintReleaseAndroid14`（或各 `lintFullRelease*`）或 `./gradlew check`。
+- R8 保留规则只写 `app/src/main/keepRules/*.keep` 中无法由 AGP 默认规则或依赖自带 consumer rules 覆盖的条目；目前仅保留行号与源文件名用于崩溃回溯，不要再手写 Kotlin Serialization 等第三方库规则，发布后可用 `app/build/outputs/mapping/<variant>/configanalyzer.html` 核对重复/过宽规则。
 - `UnusedResources` 先解 AAR 查 `values.xml` 是否按名解析，确认误报后在 `app/lint.xml` 定向 `ignore path` 并写理由，不整体 disable。
 
 ## 测试编写与真机验证
@@ -85,7 +87,7 @@
 
 ## 更新、发布与提交
 
-- 应用内更新（`app/update/`）从 Release 资产中按名称精确匹配标准包 `EchoTideMusic-<versionName>-arm64-v8a.apk` 与完整版 `EchoTideMusic-<versionName>-full-arm64-v8a.apk`，同时缓存两者的 URL 与 SHA-256（缺失 `digest` 哈希时拒绝安装）。弹窗默认选中当前安装变体（按 `NativeCodec.lossyCodecsBuilt`），用户可切换；缺完整版附件时禁用完整版选项而不串包。改动附件命名规则必须同步改 `selectApkAsset`。
+- 应用内更新（`app/update/`）从 Release 资产中按名称精确匹配四类包：通用标准版 `EchoTideMusic-<versionName>-arm64-v8a.apk`、通用完整版 `EchoTideMusic-<versionName>-full-arm64-v8a.apk`、Android 14 专用标准版 `EchoTideMusic-<versionName>-android14-arm64-v8a.apk`、Android 14 专用完整版 `EchoTideMusic-<versionName>-full-android14-arm64-v8a.apk`，同时缓存 URL 与 SHA-256（缺失 `digest` 哈希时拒绝安装）。Android 14+ 设备优先选 `-android14` 包（缺失时回退通用包），Android 12/13 只选通用包；弹窗仍只有标准/完整版两项，默认选中当前安装变体（按 `NativeCodec.lossyCodecsBuilt`），用户可切换；缺完整版附件时禁用完整版选项而不串包。改动附件命名规则必须同步改 `selectApkAsset`。
 - 应用内更新不做安装后自动清理，也不注册 `MY_PACKAGE_REPLACED` 广播接收器；清理只由存储页手动触发 `CacheInventory.clearQuick`（范围 `QUICK_CLEAR_CATEGORIES`，不动音频/歌词/封面/歌单/播放现场）。禁止在拉起安装器前执行 `clearQuick`，否则删掉的安装包会导致安装失败。
 
 ### 提交与交付
@@ -96,10 +98,12 @@
 
 ### 交付前构建与 GitHub Release
 
-- 交付双发布包跑一条指令 `./gradlew :app:assembleReleaseAll`（也可用本地 `tools/build-release.ps1`）。它同时构建两个变体、各自校验原生库体积预算（`libechotide_codec` 标准 64 KB / Full 784 KB，其余两库 21 KB / 60 KB，见 `app/build.gradle.kts`）并核对解码库大小差异。产物为：
-  - 标准版：`app/build/outputs/apk/release/EchoTideMusic-<versionName>-arm64-v8a.apk`
-  - Full 版：`app/build/outputs/apk/fullRelease/EchoTideMusic-<versionName>-full-arm64-v8a.apk`
-- 交付前确认两包修改时间晚于最后一次代码改动。调整原生体积预算须与对应功能同一笔提交并在提交说明中写明增量。
+- 交付四发布包跑一条指令 `./gradlew :app:assembleReleaseAll`（也可用本地 `tools/build-release.ps1`）。它同时构建四种变体、各自校验原生库体积预算（`libechotide_codec` 标准 64 KB / Full 784 KB，其余两库 21 KB / 60 KB，见 `app/build.gradle.kts`）并核对两套解码库大小差异。产物为：
+  - 通用标准版（Android 12–17，minSdk 31）：`app/build/outputs/apk/release/EchoTideMusic-<versionName>-arm64-v8a.apk`
+  - 通用 Full 版（Android 12–17，minSdk 31）：`app/build/outputs/apk/fullRelease/EchoTideMusic-<versionName>-full-arm64-v8a.apk`
+  - Android 14 标准版（Android 14–17，minSdk 34）：`app/build/outputs/apk/releaseAndroid14/EchoTideMusic-<versionName>-android14-arm64-v8a.apk`
+  - Android 14 Full 版（Android 14–17，minSdk 34）：`app/build/outputs/apk/fullReleaseAndroid14/EchoTideMusic-<versionName>-full-android14-arm64-v8a.apk`
+- 交付前确认四包修改时间晚于最后一次代码改动。调整原生体积预算须与对应功能同一笔提交并在提交说明中写明增量。
 - 用户要求推送时先推代码，再问是否顺带发 GitHub Release。tag 用版本号：先 `git tag -a` 并推 tag 再建 Release（短 SHA 不能作 `target_commitish`），标题 `EchoTideMusic-<versionName>`。
-- Release 附件**同时上传标准版与 Full 版两个 APK**（保持上述精确文件名，供应用内更新按变体匹配；只传标准包时 Full 用户无法收到完整版更新），上传后确认两个资产的 SHA-256 `digest` 均非空。
-- Release 正文面向使用者：一句主题概述 + 按「新增 / 改进 / 修复」列要点（空节省略，写清改了什么和为何重要）+ 安装说明（arm64 架构、可直接覆盖安装、标准/完整版选择）与 `compare` 链接。
+- Release 附件**同时上传四类 APK**（保持上述精确文件名，供应用内更新按变体与系统版本匹配；漏传某类会导致对应设备回退或无法更新），上传后确认四个资产的 SHA-256 `digest` 均非空。
+- Release 正文面向使用者：一句主题概述 + 按「新增 / 改进 / 修复」列要点（空节省略，写清改了什么和为何重要）+ 安装说明（arm64 架构、Android 12–17 通用版与 Android 14–17 专用版任选其一、可直接覆盖安装、标准/完整版选择）与 `compare` 链接。

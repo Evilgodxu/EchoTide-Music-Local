@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.yichao.evilgodxu.R
@@ -66,6 +67,10 @@ object UpdateManager {
 
     private val fullApkNameRegex = Regex("^EchoTideMusic-.+-full-arm64-v8a\\.apk$", RegexOption.IGNORE_CASE)
     private val standardApkNameRegex = Regex("^EchoTideMusic-.+-arm64-v8a\\.apk$", RegexOption.IGNORE_CASE)
+    // Android 14–17 专用包（minSdk 34）：标准版与完整版均在架构段前带 -android14
+    private val api34FullApkNameRegex = Regex("^EchoTideMusic-.+-full-android14-arm64-v8a\\.apk$", RegexOption.IGNORE_CASE)
+    private val api34StandardApkNameRegex = Regex("^EchoTideMusic-.+-android14-arm64-v8a\\.apk$", RegexOption.IGNORE_CASE)
+    private const val API34_APK_SUFFIX = "-android14-arm64-v8a.apk"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -87,21 +92,49 @@ object UpdateManager {
 
     /**
      * 按变体精确选附件，避免两包同发时取到另一个版本。
+     * Android 14+ 优先选 -android14 专用包，缺失时回退通用包；
+     * Android 12/13 只选通用包，避免下发无法安装的高 minSdk 包。
      * Full 必须匹配带 -full 的标准命名；Standard 兼容旧 Release 里非 -full 的自定义 APK 名。
      */
-    internal fun selectApkAsset(assets: List<GitHubAsset>, variant: UpdateVariant): GitHubAsset? {
+    internal fun selectApkAsset(
+        assets: List<GitHubAsset>,
+        variant: UpdateVariant,
+        sdkInt: Int = Build.VERSION.SDK_INT,
+    ): GitHubAsset? {
         val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) && it.browser_download_url.isNotBlank() }
+        val prefersApi34 = sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
         return when (variant) {
-            UpdateVariant.Full -> apks.firstOrNull { fullApkNameRegex.matches(it.name) }
-            UpdateVariant.Standard -> apks.firstOrNull {
-                standardApkNameRegex.matches(it.name) && !fullApkNameRegex.matches(it.name)
-            } ?: apks.firstOrNull { !fullApkNameRegex.matches(it.name) }
+            UpdateVariant.Full -> if (prefersApi34) {
+                apks.firstOrNull { api34FullApkNameRegex.matches(it.name) }
+                    ?: apks.firstOrNull { fullApkNameRegex.matches(it.name) }
+            } else {
+                apks.firstOrNull { fullApkNameRegex.matches(it.name) }
+            }
+            UpdateVariant.Standard -> {
+                val exact = if (prefersApi34) {
+                    apks.firstOrNull { api34StandardApkNameRegex.matches(it.name) && !isFullApk(it) }
+                } else {
+                    apks.firstOrNull {
+                        standardApkNameRegex.matches(it.name) && !isFullApk(it) && !isApi34Apk(it)
+                    }
+                }
+                exact ?: apks.firstOrNull { !isFullApk(it) && (prefersApi34 || !isApi34Apk(it)) }
+            }
         }
     }
 
-    internal fun collectPackages(assets: List<GitHubAsset>): List<UpdatePackage> =
+    private fun isFullApk(asset: GitHubAsset): Boolean =
+        fullApkNameRegex.matches(asset.name) || api34FullApkNameRegex.matches(asset.name)
+
+    private fun isApi34Apk(asset: GitHubAsset): Boolean =
+        asset.name.endsWith(API34_APK_SUFFIX, ignoreCase = true)
+
+    internal fun collectPackages(
+        assets: List<GitHubAsset>,
+        sdkInt: Int = Build.VERSION.SDK_INT,
+    ): List<UpdatePackage> =
         UpdateVariant.entries.mapNotNull { variant ->
-            val asset = selectApkAsset(assets, variant) ?: return@mapNotNull null
+            val asset = selectApkAsset(assets, variant, sdkInt) ?: return@mapNotNull null
             val url = asset.browser_download_url.trim()
             if (!url.startsWith("https://")) return@mapNotNull null
             UpdatePackage(variant = variant, downloadUrl = url, sha256 = sha256FromDigest(asset.digest))
