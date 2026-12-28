@@ -1,16 +1,14 @@
 package com.yichao.evilgodxu.feature.home.component.cover
 
 import androidx.compose.runtime.Immutable
-import com.yichao.evilgodxu.core.model.MusicSearchSource
 import com.yichao.evilgodxu.core.model.MusicTrack
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
 import com.yichao.evilgodxu.core.model.RecentCover
 import com.yichao.evilgodxu.core.model.TrackSwitchKind
 
 // 保存封面到相册的成功提示，界面消费后清空
 internal enum class CoverSaveToast { Saved, NoEmbeddedCover }
 
-/** 竖屏封面区的界面快照：展示曲目、长按菜单与三个封面对话框 */
+/** 竖屏封面区的界面快照：展示曲目、长按菜单与本地封面选择 */
 @Immutable
 internal data class PortraitCoverUiState(
     // 展示曲目，用于封面切换动画
@@ -19,14 +17,7 @@ internal data class PortraitCoverUiState(
     // 当前曲目，各对话框的操作对象
     val currentTrack: MusicTrack? = null,
     val menuVisible: Boolean = false,
-    val refreshVisible: Boolean = false,
     val localVisible: Boolean = false,
-    val replaceVisible: Boolean = false,
-    // 在线封面候选
-    val source: MusicSearchSource = MusicSearchSource.NETEASE,
-    val searching: Boolean = false,
-    val candidates: List<NeteaseSongSearchResult> = emptyList(),
-    val selectedCandidate: NeteaseSongSearchResult? = null,
     // 本地相册候选
     val localCandidates: List<RecentCover> = emptyList(),
     val selectedLocalCover: RecentCover? = null,

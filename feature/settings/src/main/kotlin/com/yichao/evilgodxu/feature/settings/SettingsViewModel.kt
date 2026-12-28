@@ -32,31 +32,10 @@ internal class SettingsViewModel(
                 _uiState.update { it.copy(playback = playback) }
             }
         }
-        // 音源列表由存储状态流驱动
-        viewModelScope.launch {
-            environment.proxySources.collect { sources ->
-                _uiState.update { it.copy(proxySources = sources) }
-            }
-        }
         // 批量增益计算进度由应用级任务驱动
         viewModelScope.launch {
             environment.gainBatch.collect { batch ->
                 _uiState.update { it.copy(gainBatch = batch) }
-            }
-        }
-        viewModelScope.launch {
-            environment.uiPlugins.collect { plugins ->
-                _uiState.update { it.copy(uiPlugins = plugins) }
-            }
-        }
-        viewModelScope.launch {
-            environment.activeUiPluginId.collect { activeId ->
-                _uiState.update { it.copy(activeUiPluginId = activeId) }
-            }
-        }
-        viewModelScope.launch {
-            environment.uiPluginActiveError.collect { error ->
-                _uiState.update { it.copy(uiPluginActiveError = error) }
             }
         }
 
@@ -151,7 +130,7 @@ internal class SettingsViewModel(
     // 处理中只收起对话框，任务继续跑
     fun dismissGainBatch() = environment.dismissGainBatch()
 
-    // 记录来路以支持三级页逐级退回
+    // 记录来路以支持逐级退回
     private val pageBackStack = ArrayDeque<SettingsPage>()
 
     fun openPage(page: SettingsPage) {
@@ -174,83 +153,6 @@ internal class SettingsViewModel(
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             settingsRepository.saveThemeMode(mode)
-        }
-    }
-
-    // 链接先拉取，文本直接解析
-    fun importProxySource(content: String) {
-        viewModelScope.launch {
-            val message = environment.importProxySource(content)
-            _uiState.update {
-                it.copy(proxyImportMessage = message.text, proxyImportFailed = message.failed)
-            }
-            // 列表由存储变更监听刷新
-        }
-    }
-
-    // 停用即停止参与解析
-    fun setProxySourceEnabled(name: String, enabled: Boolean) {
-        viewModelScope.launch { environment.setProxySourceEnabled(name, enabled) }
-    }
-
-    fun removeProxySource(name: String) {
-        viewModelScope.launch { environment.removeProxySource(name) }
-    }
-
-    fun clearProxyImportMessage() {
-        _uiState.update { it.copy(proxyImportMessage = null, proxyImportFailed = false) }
-    }
-
-    fun selectUiPlugin(id: String) {
-        viewModelScope.launch { environment.activateUiPlugin(id) }
-    }
-
-    fun importUiPluginUri(uriString: String) = runUiPluginImport { environment.importUiPluginUri(uriString) }
-
-    fun importUiPluginUrl(url: String) = runUiPluginImport { environment.importUiPluginUrl(url) }
-
-    fun removeUiPlugin(id: String) {
-        viewModelScope.launch {
-            environment.removeUiPlugin(id)
-            if (_uiState.value.uiPluginLicenseTitle != null) closeUiPluginLicense()
-        }
-    }
-
-    fun openUiPluginLicense(pluginId: String) {
-        val plugin = _uiState.value.uiPlugins.firstOrNull { it.id == pluginId } ?: return
-        viewModelScope.launch {
-            val texts = environment.uiPluginLicenseTexts(pluginId)
-            _uiState.update {
-                it.copy(uiPluginLicenseTitle = plugin.name, uiPluginLicenseTexts = texts)
-            }
-        }
-    }
-
-    fun closeUiPluginLicense() {
-        _uiState.update { it.copy(uiPluginLicenseTitle = null, uiPluginLicenseTexts = emptyMap()) }
-    }
-
-    fun clearUiPluginMessage() {
-        _uiState.update { it.copy(uiPluginMessage = null, uiPluginMessageFailed = false, uiPluginMessageSuccess = false) }
-    }
-
-    private fun runUiPluginImport(block: suspend () -> String?) {
-        if (_uiState.value.uiPluginBusy) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(uiPluginBusy = true, uiPluginMessage = null, uiPluginMessageSuccess = false) }
-            try {
-                val error = block()
-                _uiState.update {
-                    it.copy(
-                        uiPluginBusy = false,
-                        uiPluginMessage = error,
-                        uiPluginMessageFailed = error != null,
-                        uiPluginMessageSuccess = error == null,
-                    )
-                }
-            } finally {
-                _uiState.update { it.copy(uiPluginBusy = false) }
-            }
         }
     }
 

@@ -18,6 +18,18 @@
 
 > The screenshots are captures from a real device. Cover art and lyrics remain the property of their respective authors and are shown for interface demonstration only.
 
+## Local Playback Edition
+
+This repository (`local-playback` branch, released from the standalone repository `Evilgodxu/EchoTide-Music-Local`) maintains **Echo Tide · Local Playback Edition**: it only plays local audio on the user's device, plus the existing **in-app update** (check, download and install APKs from this repository's GitHub Releases). The main repository `Evilgodxu/EchoTide-Music` keeps the full feature set.
+
+Differences from the main branch:
+
+- **No online features**: online search and platform switching, online/proxy sources, online lyric and cover fetching, quality/lossless upgrades, search history and online sharing entry points are removed together with their data and network layers. Search only filters the local library (songs / artists / albums / playlists).
+- **No theme plugins**: the `.etui` theme engine, plugin package manager, import entry points, real-screen effects and related settings are all removed; the UI is the official native Compose UI only.
+- **Local capabilities kept**: local library scanning, tag/cover/lyric reading and editing, playlists/favorites/recent plays, the local playback chain (Standard / Full decoder cores, USB exclusive output, resampling, spectrum, loudness), playback service and notification, floating player, sleep timer, equalizer, local lyrics and the local-only settings pages.
+- **Independent update channel**: `UpdateManager` always queries `Evilgodxu/EchoTide-Music-Local` Releases so it never clashes with Full-version Releases in the main repository; the version is maintained independently on this branch.
+- **Network and backup**: only the `INTERNET` permission needed by in-app updates is kept (`ACCESS_NETWORK_STATE` is removed); there are no network calls other than update checks/downloads. `allowBackup=false` with cloud backup and device transfer fully excluded.
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -31,8 +43,8 @@
 | Navigation | In-house layered overlays (persistent playback stage underneath; settings / spectrum / metadata slide in as overlay pages) |
 | Dependency injection | Manual DI (`AppContainer` composition root + explicit parameters into each `XxxScreen`, shared internally via module-private `internal` CompositionLocals) |
 | Persistence | DataStore 1.3.0 (Preferences + typed stores via kotlinx.serialization) |
-| Image loading | OkHttp + BitmapFactory, in-house memory LRU with cover / thumbnail disk caches |
-| Network | OkHttp 5.5.1 |
+| Image loading | Local image URIs + BitmapFactory (`LocalImageLoader`), in-house memory LRU with cover / thumbnail disk caches, no network access |
+| Network | OkHttp 5.5.1 (in-app update checks only) |
 | Serialization | kotlinx.serialization 1.13.0 |
 | Async | kotlinx.coroutines 1.11.0 |
 | Icons | Material Symbols paths inlined as local `ImageVector`s |
@@ -54,6 +66,7 @@ The playback chain is `NativePlaybackEngine` → `PlaybackCore` → container de
 
 ### In-App Updates
 
+- **Standalone release repository**: the update source is fixed to GitHub Releases of `Evilgodxu/EchoTide-Music-Local`; Releases in the main `EchoTide-Music` repository are never pulled by this edition, preventing the two editions from overwriting each other.
 - **Choose Standard or Full per update**: the update dialog lists both Standard (`EchoTideMusic-<versionName>-arm64-v8a.apk`) and Full (`EchoTideMusic-<versionName>-full-arm64-v8a.apk`) assets from the GitHub Release, pre-selecting the currently installed variant (via `NativeCodec.lossyCodecsBuilt`) and letting the user switch before downloading. If a release only has one of the two assets, the missing option is shown as unavailable or falls back to the provided package—Standard is never installed as Full.
 - **SHA-256 verified install**: `UpdateManager` resolves and stores the download URLs and GitHub asset SHA-256 digests for both packages, verifies the hash after download and then launches the system installer. When the server provides no valid SHA-256 digest, in-app install is refused and the selected URL is offered in the browser instead.
 
@@ -87,7 +100,7 @@ The playback chain is `NativePlaybackEngine` → `PlaybackCore` → container de
 │   ├── permission/                       # :core:permission: permission checks & PermissionMonitor
 │   ├── audio/                            # :core:audio: demuxers, decoders, spectrum/loudness DSP, resampling, USB exclusive
 │   │   └── src/main/cpp/                 # CMake native layer (echotide_codec / echotide_spectrum / echotide_usb_iso)
-│   ├── data/                             # :core:data: repositories & sources, DataStore, playback queue, metadata, downloads, storage ledger (cache)
+│   ├── data/                             # :core:data: repositories & sources, DataStore, playback queue, metadata, local media import, storage ledger (cache)
 │   └── ui/                               # :core:ui: theme, AppIcons, skeleton components & CoverVisuals interface
 ├── feature/
 │   ├── home/                             # :feature:home (exposes HomeScreen): home playback stage (search / playback / playlist pager)
@@ -97,7 +110,7 @@ The playback chain is `NativePlaybackEngine` → `PlaybackCore` → container de
 ├── baselineprofile/                      # Baseline Profiles generator module
 ├── build-logic/                          # Convention plugins (SDK, Java 21, allWarningsAsErrors, Compose, tests, etc.)
 ├── gradle/                               # libs.versions.toml version catalog & wrapper
-├── docs/                                 # Proxy source spec, validation reports, build performance report, icon & screenshot assets
+├── docs/                                 # Local playback task notes, validation reports, build performance report, icon & screenshot assets
 ├── AGENTS.md                             # Project architecture & contribution rules
 ├── LICENSE / LICENSE-EXCEPTION
 └── settings.gradle.kts / build.gradle.kts / gradle.properties
@@ -107,15 +120,15 @@ Module boundaries: `:app` is the composition root depending on features and core
 
 For entry points, `MainActivity` is the main Activity, `UsbAttachActivity` is a transparent forwarder for USB audio device attachment, and `.service.MusicPlaybackService` owns background playback and the media session.
 
-The interface spec for custom proxy sources lives in [忆潮代理音源规范](docs/忆潮代理音源规范.md).
+This repository is the Local Playback Edition and only keeps pure local playback and in-app updates; online search, online sources, downloads, proxy sources and theme plugins are not included. Historical documentation for those features lives on the main branch `Evilgodxu/EchoTide-Music`.
 
 ## Cache and Cold Start
 
 The `cache` package in `core:data` maintains the unified cache ledger:
 
 - **Category registry**: `StorageRegistry` registers named persisted data and writable roots, grouped by `StorageGroup` and marked clearable or not per `StorageCategory`; files under a writable root not claimed by an entry fall into the matching `RESIDUE_*` category.
-- **Usage & clearing**: `CacheInventory.sample()` measures file count and bytes per category, and `detail()` lists the 30 largest files in a category. The Storage page supports per-category clearing and Quick Clear; Quick Clear is `QUICK_CLEAR_CATEGORIES` (logs, update packages, search history and unregistered residue).
-- **Eviction and reuse**: `ThumbnailDiskCache` evicts against file-count and byte limits, `LargeCoverStore` keeps neighbouring tracks in memory and persists WebP, and `RemoteCoverLoader` uses a byte-bounded memory LRU; covers and thumbnails hit memory/disk caches first.
+- **Usage & clearing**: `CacheInventory.sample()` measures file count and bytes per category, and `detail()` lists the 30 largest files in a category. The Storage page supports per-category clearing and Quick Clear; Quick Clear is `QUICK_CLEAR_CATEGORIES` (logs, update packages and unregistered residue).
+- **Eviction and reuse**: `ThumbnailDiskCache` evicts against file-count and byte limits, `LargeCoverStore` keeps neighbouring tracks in memory and persists WebP, and `LocalImageLoader` uses a byte-bounded memory LRU for local cover candidates; covers and thumbnails hit memory/disk caches first.
 - **Cold-start restore**: `BootMirrorStore` seeds track, position, playback mode and background colours before the first frame; `PlaylistRefresher` rescans incrementally by scan signature; `CurrentCoverCache` reuses persisted cover output.
 - **Temporary files**: transient files are registered via `StoragePaths.TEMP_FILE_PREFIXES` (`download` / `upgrade` / `metadata` / `spectrum`); leftovers older than 30 minutes are reclaimed before subsequent download or update writes, and manual clearing reuses the same registry.
 
@@ -131,7 +144,7 @@ The `cache` package in `core:data` maintains the unified cache ledger:
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (foreground service) | Background playback + notification / lock-screen controls |
 | `WAKE_LOCK` (wake lock) | Keeps the playback core running with the screen off |
 | `MODIFY_AUDIO_SETTINGS` (audio settings) | Audio configuration and output device routing |
-| `INTERNET`, `ACCESS_NETWORK_STATE` (network) | Online search, lyric and cover retrieval, update checks and update downloads |
+| `INTERNET` (network) | In-app updates only: checking GitHub Releases and downloading update packages |
 | `POST_NOTIFICATIONS` (notifications) | Version-update download completion notification (Android 13+) |
 | `REQUEST_INSTALL_PACKAGES` (install packages) | Launches the system installer for an in-app update |
 | `WRITE_SETTINGS` (write settings) | Sets a track as the default incoming-call ringtone / alarm ringtone |
@@ -152,8 +165,8 @@ The `cache` package in `core:data` maintains the unified cache ledger:
 ### Build and Test
 
 ```bash
-git clone https://github.com/Evilgodxu/EchoTide-Music.git
-cd EchoTide-Music
+git clone https://github.com/Evilgodxu/EchoTide-Music-Local.git
+cd EchoTide-Music-Local
 
 # Debug build
 ./gradlew assembleDebug
@@ -185,7 +198,7 @@ For build speed, configuration cache, build cache, incremental compilation and p
 
 Build, release, inspection and fixture scripts under `tools/` are maintained locally and are not part of this repository (Git-ignored), as are the libFLAC 1.5.0 / libopus 1.6.1 source snapshots used for benchmark builds under `Tmp/official-*`. All unit-test fixtures shipped with the repository are produced from deterministic synthetic signals, with no commercial audio.
 
-Maintainer note: attach both Standard and Full APKs to each GitHub Release with the exact filenames above so in-app updates can offer both variants, and verify each asset's SHA-256 `digest` field is populated before publishing.
+Maintainer note: Local Playback Edition Releases are published in the standalone repository `Evilgodxu/EchoTide-Music-Local`. Attach both Standard and Full APKs to each Release with the exact filenames above so in-app updates can offer both variants, and verify each asset's SHA-256 `digest` field is populated before publishing. Do not publish Local Playback Edition Releases to the main repository, to avoid clashing with the full version's updates.
 
 ### Release Signing
 
@@ -202,9 +215,7 @@ The keystore file is expected at `jh.keystore` in the project root (to relocate 
 
 ## Disclaimer
 
-Echo Tide is a player for a local music library. Its built-in online capabilities cover public song search,
-cover fetching, lyric fetching and preview playback; proxy sources declare personal network interface
-configurations that the app follows to request resources.
+Echo Tide Local Playback Edition is a purely local library player: scanning, playback, lyrics, cover art and editing all happen on-device, with no online search, online sources, downloads or proxy sources. Apart from in-app updates (checking and downloading GitHub Release packages), the app makes no network requests.
 
 ## Acknowledgements
 
@@ -212,9 +223,7 @@ configurations that the app follows to request resources.
 - FLAC decoding and container/metadata parsing are aligned with [RFC 9639](https://www.rfc-editor.org/rfc/rfc9639.html), with decoding and error-handling behavior aligned to [libFLAC](https://xiph.org/flac/) 1.5.0 (Xiph.Org, BSD-3-Clause): 4–32-bit samples (including 33-bit side channels), STREAMINFO block-size and sample-rate range checks, metadata block type and uniqueness checks, SEEKTABLE target-frame validation, frame coded-number width checks, and Ogg FLAC mapping/header-packet/first-page constraints; decode throughput was compared with official libFLAC 1.5.0 on a physical device, see the [FLAC RFC 9639 alignment and validation report](docs/FLAC-RFC9639-对齐与验证报告.md)
 - MP3 fast IMDCT and polyphase synthesis follow the Lee butterfly formulations in [Symphonia](https://github.com/pdeljanov/Symphonia) (MPL-2.0); the DCT-IV and DCT-32 algorithms come from the papers by Szu-Wei Lee and Byeong Gi Lee
 - APE decoding references the official [MACLib](https://www.monkeysaudio.com/) implementation by Monkey's Audio developer Matt Ashland
-- The NetEase Cloud Music search service once referenced [Qplayer](https://github.com/TIMER-err/qplayer)
 - List drag-reorder was designed after studying [Reorderable](https://github.com/Calvin-LL/Reorderable) and implemented in-house for this project
-- The Kotlin-native search services for NetEase Cloud Music, Kugou, Kuwo and QQ are implemented based on [musicdl](https://github.com/CharlesPikachu/musicdl)
 - AAC decoding (LC / HE-AAC / HE-AAC v2 / LD / ELD / USAC) is taken from the decoder subset of [Fraunhofer FDK AAC](https://github.com/mstorsjo/fdk-aac) 3.0.0, decoder path only, trimmed and rebuilt to this project's conventions; the upstream license is reproduced in [core/audio/src/main/cpp/echotide_codec/aac/fdk/NOTICE](core/audio/src/main/cpp/echotide_codec/aac/fdk/NOTICE). One local extension was added to the vendored decoder: the `AAC_PCM_OUTPUT_FLOAT` parameter (`libAACdec/src/aacdecoder_lib.cpp`) hands out the time signal before `INT_PCM` quantization, so peaks above full scale are preserved instead of clipped
 - The USB exclusive output switching sequence, sample-rate clock handling and isochronous transfer design reference and thank [Flick](https://github.com/moss-apps/Flick) (MIT) and its contributors; Flick is warmly recommended
 - App icon designed by 「新建文件夹001」 ([Xiaohongshu profile](https://xhslink.cn/o/1dZk6ujEe8N), ID 5282478962), used with permission; source artwork and details in [docs/design/app-icon](docs/design/app-icon/来源说明.md)

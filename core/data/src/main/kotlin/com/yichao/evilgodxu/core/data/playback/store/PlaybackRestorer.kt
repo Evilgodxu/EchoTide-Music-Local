@@ -3,10 +3,7 @@ package com.yichao.evilgodxu.core.data.playback.store
 import android.content.Context
 import com.yichao.evilgodxu.core.data.metadata.CurrentCoverCache
 import com.yichao.evilgodxu.core.data.playback.queue.sortTracks
-import com.yichao.evilgodxu.core.data.playback.search.resolveSearchSource
 import com.yichao.evilgodxu.core.data.playback.state.MusicPlaybackState
-import com.yichao.evilgodxu.core.data.proxy.customSearchPlatforms
-import com.yichao.evilgodxu.core.model.MusicSearchSource
 import com.yichao.evilgodxu.core.model.PlayMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,12 +29,7 @@ class PlaybackRestorer(private val state: MusicPlaybackState) {
         val savedUri = savedState.audioUri
         val savedPosition = savedState.position
         val savedMode = savedState.modeOrdinal
-        // 保存平台可能已移除，须按可用候选校验
-        val savedSearchSource = state.searchSourceStore.read(preferences)
-        val availablePlatformKeys = MusicSearchSource.builtInKeys +
-            customSearchPlatforms(state.proxySourceStore.sources.value).keys
         withContext(Dispatchers.Main) {
-            state.searchSource = resolveSearchSource(savedSearchSource, availablePlatformKeys)
             // 无保存过滤来源即播默认队列全集
             state.queueFilter = savedSource
             state.applyRestoredViewedState(queue.followsQueue, queue.viewedSource)

@@ -43,7 +43,7 @@ internal fun PortraitTrackInfoSection(
     onRenameRequest: () -> Unit,
     onRenameConfirm: (String) -> Unit,
     onRenameCancel: () -> Unit,
-    onOpenOnlineSearch: (String) -> Unit,
+    onOpenSearch: (String) -> Unit,
     onOpenArtistPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -125,7 +125,7 @@ internal fun PortraitTrackInfoSection(
                 searchTargets = if (uiState.menuIsTitle) listOf(uiState.menuText) else parseTrackArtists(uiState.menuText),
                 onSearchTarget = { target ->
                     onDismissMenu()
-                    onOpenOnlineSearch(target)
+                    onOpenSearch(target)
                 },
                 onDismiss = onDismissMenu,
             )

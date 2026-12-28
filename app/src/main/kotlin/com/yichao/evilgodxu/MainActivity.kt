@@ -26,7 +26,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.yichao.evilgodxu.R
-import com.yichao.evilgodxu.core.data.proxy.ProxyParseResult
 import com.yichao.evilgodxu.core.permission.PermissionReturnMonitor
 import com.yichao.evilgodxu.core.permission.PermissionType
 import com.yichao.evilgodxu.core.permission.allFilesAccessIntent
@@ -36,18 +35,11 @@ import com.yichao.evilgodxu.core.ui.theme.SystemBarAppearance
 import com.yichao.evilgodxu.core.ui.theme.SystemBarTarget
 import com.yichao.evilgodxu.core.ui.theme.systemBarTargetFor
 import com.yichao.evilgodxu.floatingwindow.MiniPlayerController
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private companion object {
         // 系统栏被外部显示后压回隐藏的最大延迟
         const val SYSTEM_BARS_AUTO_HIDE_DELAY_MS = 2000L
-        // 外部文本导入上限 8MB，超限按读取失败
-        const val MAX_PROXY_SOURCE_BYTES = 8 * 1024 * 1024
     }
 
     // 同一帧内的多次系统栏请求合并为一次下发
@@ -165,7 +157,7 @@ class MainActivity : ComponentActivity() {
         handleExternalIntent(intent)
     }
 
-    // 处理外部打开/分享：音频后台播放，文本按代理导入
+    // 处理外部打开/分享：仅接收音频并在应用内播放
     private fun handleExternalIntent(intent: Intent) {
         val uri = when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
@@ -176,8 +168,6 @@ class MainActivity : ComponentActivity() {
         if (isAudioUri(uri, intent.type)) {
             // 外部音频留在应用内正常播放，不再切后台并显示悬浮播放条
             openExternalAudio(uri)
-        } else {
-            importProxySource(uri)
         }
     }
 
@@ -196,50 +186,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // 优先用 Intent 声明的类型，避免音频被当文本
+    // 优先用 Intent 声明的类型，避免非音频被误收
     private fun isAudioUri(uri: Uri, declaredType: String?): Boolean =
         declaredType?.startsWith("audio/") == true ||
             contentResolver.getType(uri)?.startsWith("audio/") == true
-
-    // 导入代理文本；读取与写盘阻塞，置于 IO 线程
-    private fun importProxySource(uri: Uri) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val text = runCatching {
-                contentResolver.openInputStream(uri)?.use { input ->
-                    readTextWithLimit(input, MAX_PROXY_SOURCE_BYTES)
-                }
-            }.getOrNull()
-            val message = when {
-                text.isNullOrBlank() -> getString(R.string.settings_proxy_source_import_read_error)
-                else -> when (val result = app.container.proxySourceStore.import(text)) {
-                    is ProxyParseResult.Success ->
-                        getString(R.string.settings_proxy_source_import_success)
-                    is ProxyParseResult.Failure -> getString(
-                        UiR.string.settings_proxy_source_import_failed,
-                        result.reason,
-                    )
-                }
-            }
-            withContext(Dispatchers.Main) {
-                Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    // 超 limit 即中止，不整份读入
-    private fun readTextWithLimit(input: InputStream, limit: Int): String {
-        val output = ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
-        var total = 0
-        while (true) {
-            val read = input.read(buffer)
-            if (read <= 0) break
-            total += read
-            if (total > limit) throw IllegalStateException("外部文本超过读取上限: $limit 字节")
-            output.write(buffer, 0, read)
-        }
-        return output.toString("UTF-8")
-    }
 
     private fun setupSystemBars() {
         // 窗口操作统一收敛到 applySystemBars

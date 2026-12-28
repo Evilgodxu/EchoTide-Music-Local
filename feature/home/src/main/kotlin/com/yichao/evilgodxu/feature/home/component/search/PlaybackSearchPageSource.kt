@@ -10,9 +10,7 @@ internal class PlaybackSearchPageSource(
 ) : SearchPageSource {
 
     override fun snapshot(): SearchPageUiState = SearchPageUiState(
-        hasSearchContent = playbackState.searchQuery.isNotBlank() ||
-            playbackState.searchResults.isNotEmpty() ||
-            playbackState.showSearchResults,
+        hasSearchContent = playbackState.searchQuery.isNotBlank() || playbackState.showSearchResults,
         returnToPlayerRequested = playbackState.returnToPlayerRequested,
     )
 

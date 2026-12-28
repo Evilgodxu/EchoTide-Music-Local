@@ -20,9 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.yichao.evilgodxu.core.data.analysis.ReplayGainBatchController
-import com.yichao.evilgodxu.core.data.proxy.ProxySourceStore
 import com.yichao.evilgodxu.core.data.repository.SettingsRepository
-import com.yichao.evilgodxu.core.data.uiplugin.UiPluginRepository
 import com.yichao.evilgodxu.core.ui.rememberWindowSizeClass
 import com.yichao.evilgodxu.core.ui.theme.StatusBarStyleEffect
 import com.yichao.evilgodxu.feature.settings.assembly.SettingsAssembly
@@ -33,8 +31,6 @@ import com.yichao.evilgodxu.feature.settings.component.dialog.ThemeSelectionDial
 @Composable
 fun SettingsScreen(
     settingsRepository: SettingsRepository,
-    proxySourceStore: ProxySourceStore,
-    uiPluginRepository: UiPluginRepository,
     replayGainBatch: ReplayGainBatchController,
     onRevealThemeAt: (Offset) -> Unit,
     onCheckForUpdate: () -> Unit,
@@ -50,9 +46,7 @@ fun SettingsScreen(
                     settingsRepository = settingsRepository,
                     environment = AndroidSettingsEnvironment(
                         context = context.applicationContext,
-                        proxySourceStore = proxySourceStore,
                         gainBatchController = replayGainBatch,
-                        uiPluginRepository = uiPluginRepository,
                         onRefreshLibrary = onRefreshLibrary,
                     ),
                 )
@@ -112,17 +106,6 @@ fun SettingsScreen(
         onVolumeGainChange = viewModel::setVolumeGain,
         onGainBatchClick = viewModel::openGainBatch,
         onVersionClick = onCheckForUpdate,
-        onProxySourceImport = viewModel::importProxySource,
-        onProxySourceToggle = viewModel::setProxySourceEnabled,
-        onProxySourceRemove = viewModel::removeProxySource,
-        onProxyImportMessageDismiss = viewModel::clearProxyImportMessage,
-        onUiPluginImportUri = viewModel::importUiPluginUri,
-        onUiPluginImportUrl = viewModel::importUiPluginUrl,
-        onUiPluginSelect = viewModel::selectUiPlugin,
-        onUiPluginRemove = viewModel::removeUiPlugin,
-        onUiPluginOpenLicense = viewModel::openUiPluginLicense,
-        onUiPluginCloseLicense = viewModel::closeUiPluginLicense,
-        onUiPluginMessageDismiss = viewModel::clearUiPluginMessage,
         modifier = modifier,
     )
 

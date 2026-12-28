@@ -32,7 +32,7 @@ import com.yichao.evilgodxu.core.ui.TRACK_DISSOLVE_EXIT_MS
 import com.yichao.evilgodxu.core.ui.TRACK_DISSOLVE_EXIT_SCALE
 import com.yichao.evilgodxu.core.ui.TRACK_DISSOLVE_MS
 import com.yichao.evilgodxu.feature.home.component.playlist.PlaylistPanelHost
-import com.yichao.evilgodxu.feature.home.component.search.OnlineSearchPanelHost
+import com.yichao.evilgodxu.feature.home.component.search.LocalSearchPanelHost
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -149,7 +149,7 @@ internal fun HomePanels(
             val pageActive = scrolling || index == currentPage
             CompositionLocalProvider(LocalScreenActive provides (ownerActive && pageActive)) {
                 when (HomePage.entries[index]) {
-                    HomePage.SEARCH -> OnlineSearchPanelHost(
+                    HomePage.SEARCH -> LocalSearchPanelHost(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = topInset),

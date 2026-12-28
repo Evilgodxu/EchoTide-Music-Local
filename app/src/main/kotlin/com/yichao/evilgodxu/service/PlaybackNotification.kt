@@ -17,7 +17,6 @@ import androidx.core.graphics.createBitmap
 import com.yichao.evilgodxu.MainActivity
 import com.yichao.evilgodxu.R
 import com.yichao.evilgodxu.core.common.CrashLogManager
-import com.yichao.evilgodxu.core.data.api.NeteaseMusicApi
 import com.yichao.evilgodxu.core.data.metadata.LargeCoverStore
 import com.yichao.evilgodxu.core.data.metadata.MusicCoverLoader
 import com.yichao.evilgodxu.core.model.MusicTrack
@@ -177,12 +176,7 @@ internal class PlaybackNotification(
 
     private suspend fun loadCover(track: MusicTrack, sizePx: Int): Bitmap? {
         LargeCoverStore.peek(track.audioUri)?.let { return it }
-        MusicCoverLoader.loadLarge(service, track, sizePx)?.let { return it }
-        // 在线曲尚未落盘内嵌封面时按其封面地址取
-        val url = track.neteaseCoverUrl
-        if (url.isBlank()) return null
-        return NeteaseMusicApi.loadCoverBytes(url)
-            ?.let { bytes -> runCatching { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() }
+        return MusicCoverLoader.loadLarge(service, track, sizePx)
     }
 
     private fun post() {

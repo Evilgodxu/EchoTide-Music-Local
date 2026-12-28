@@ -111,26 +111,26 @@ class CacheViewModelTest {
     @Test
     fun `切换分类后丢弃晚到的旧明细`() = runTest(dispatcher) {
         val logGate = CompletableDeferred<CacheDetail>()
-        val historyGate = CompletableDeferred<CacheDetail>()
+        val lyricGate = CompletableDeferred<CacheDetail>()
         val environment = FakeCacheEnvironment().apply {
             detailGates[StorageCategory.LOG] = logGate
-            detailGates[StorageCategory.SEARCH_HISTORY] = historyGate
+            detailGates[StorageCategory.LYRIC] = lyricGate
         }
         val viewModel = viewModel(environment)
 
         viewModel.toggleCategory(StorageCategory.LOG)
         runCurrent()
-        viewModel.toggleCategory(StorageCategory.SEARCH_HISTORY)
+        viewModel.toggleCategory(StorageCategory.LYRIC)
         runCurrent()
 
-        val historyDetail = CacheDetail(StorageCategory.SEARCH_HISTORY, emptyList(), totalCount = 2)
-        historyGate.complete(historyDetail)
+        val lyricDetail = CacheDetail(StorageCategory.LYRIC, emptyList(), totalCount = 2)
+        lyricGate.complete(lyricDetail)
         runCurrent()
-        assertEquals(historyDetail, viewModel.uiState.value.detail)
+        assertEquals(lyricDetail, viewModel.uiState.value.detail)
 
         logGate.complete(CacheDetail(StorageCategory.LOG, emptyList(), totalCount = 1))
         runCurrent()
-        assertEquals(historyDetail, viewModel.uiState.value.detail)
+        assertEquals(lyricDetail, viewModel.uiState.value.detail)
     }
 
     @Test

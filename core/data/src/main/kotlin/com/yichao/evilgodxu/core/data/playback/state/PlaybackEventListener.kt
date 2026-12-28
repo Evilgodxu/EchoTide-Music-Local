@@ -5,9 +5,7 @@ import com.yichao.evilgodxu.core.audio.engine.EntryChangeReason
 import com.yichao.evilgodxu.core.audio.stream.AudioFault
 import com.yichao.evilgodxu.core.audio.stream.audioFaultOf
 import com.yichao.evilgodxu.core.audio.stream.bitDepth
-import com.yichao.evilgodxu.core.common.R as CommonR
 import com.yichao.evilgodxu.core.data.R
-import com.yichao.evilgodxu.core.data.panel.retryQualityPlayback
 import com.yichao.evilgodxu.core.data.playback.engine.EngineAudioTrackInfo
 import com.yichao.evilgodxu.core.data.playback.engine.EnginePlaybackState
 import com.yichao.evilgodxu.core.data.playback.format.TrackAudioInfoReader
@@ -108,8 +106,6 @@ fun handleCurrentEntryChanged(
         val nextIndex = state.nextIndex()
         state.playlist.getOrNull(nextIndex)?.let(state::preloadSourceFormat)
     }
-    // 清理未播放的在线曲，避免常驻列表
-    state.playlistRemoval.cleanupIdleOnlineTracks()
     // 从引擎校正当前曲目
     state.syncPlaybackState()
 }
@@ -151,7 +147,6 @@ fun handlePlaybackStateChanged(state: MusicPlaybackState, playbackState: EngineP
         EnginePlaybackState.READY -> {
             state.isPrepared = true
             state.progress.ensureTicker()
-            state.searchPanel.onPlaybackReady()
             state.syncPlaybackState()
             if (engine.playWhenReady) state.isPlaying = true
         }
@@ -189,32 +184,13 @@ fun handlePlaybackStateChanged(state: MusicPlaybackState, playbackState: EngineP
     }
 }
 
-/** 引擎失败：解码/解复用/输出异常经会话上报，先按试播档位重试再收尾 */
+/** 引擎失败：解码/解复用/输出异常经会话上报，收尾并停表 */
 fun handlePlayerError(state: MusicPlaybackState, error: Throwable) {
-    // 试播逐档：仍有未尝试的档位时换档续试，全部档位不可用才收尾判失败
-    if (shouldRetryQualityPlayback(state)) {
-        state.searchPanel.qualityRetryJob = state.playbackScope.launch {
-            if (!retryQualityPlayback(state)) finishPlaybackFailure(state, error)
-        }
-        return
-    }
     finishPlaybackFailure(state, error)
 }
 
-// 仅当前试播曲目自身失败才换档，已切歌则按普通失败处理
-private fun shouldRetryQualityPlayback(state: MusicPlaybackState): Boolean {
-    if (state.searchPanel.qualityAttempt == null) return false
-    val pendingId = state.pendingQualityPlayTrackId ?: return false
-    if (state.currentTrack?.id != pendingId) return false
-    // 续档解析进行中，重复的失败回调不再触发
-    return state.searchPanel.qualityRetryJob?.isActive != true
-}
-
-// 播放失败收尾：移除试播曲目、写入失败文案并停表
+// 播放失败收尾：写入失败文案并停表
 private fun finishPlaybackFailure(state: MusicPlaybackState, error: Throwable) {
-    // 试播失败：移除试播曲目并保留对话框
-    state.searchPanel.onPlaybackFailed(state.appContext.getString(CommonR.string.music_panel_quality_failed))
-        ?.let(state::removeTrack)
     // 写入可展示的失败文案
     state.errorMsg = state.appContext.getString(R.string.music_panel_play_failed)
     // 面板据此指明断在哪一环
@@ -222,7 +198,6 @@ private fun finishPlaybackFailure(state: MusicPlaybackState, error: Throwable) {
     state.isPlaying = false
     state.isPrepared = false
     state.progress.stopTicker()
-    state.searchPanel.onPlaybackAborted()
     state.suppressAutoNext = true
     state.nativeEngine?.stop()
 }

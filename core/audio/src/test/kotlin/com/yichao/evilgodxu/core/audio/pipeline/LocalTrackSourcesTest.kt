@@ -88,7 +88,7 @@ class LocalTrackSourcesTest {
             LocalTrackSources.open("https://example.com/a.mp3") { null }
             fail("应抛 IOException")
         } catch (expected: IOException) {
-            assertTrue(expected.message.orEmpty().contains("HTTP"))
+            assertTrue(expected.message.orEmpty().contains("在线"))
         }
     }
 

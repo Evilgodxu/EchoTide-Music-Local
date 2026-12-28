@@ -9,7 +9,6 @@ import com.yichao.evilgodxu.feature.settings.component.appearance.AppearanceEntr
 import com.yichao.evilgodxu.feature.settings.component.cache.CacheEntry
 import com.yichao.evilgodxu.feature.settings.component.info.AppInfo
 import com.yichao.evilgodxu.feature.settings.component.playback.PlaybackModeEntry
-import com.yichao.evilgodxu.feature.settings.component.proxy.ProxySourceEntry
 import com.yichao.evilgodxu.feature.settings.component.typography.TypographyEntry
 
 /** 设置根页：功能入口与品牌版本 */
@@ -25,10 +24,6 @@ internal fun SettingsPane(
         AppearanceEntry(onClick = { onOpenPage(SettingsPage.APPEARANCE) })
         PlaybackModeEntry(onClick = { onOpenPage(SettingsPage.PLAYBACK_MODE) })
         TypographyEntry(onClick = { onOpenPage(SettingsPage.TYPOGRAPHY) })
-        ProxySourceEntry(
-            sourceCount = uiState.proxySources.size,
-            onClick = { onOpenPage(SettingsPage.PROXY_SOURCE) },
-        )
         CacheEntry(
             totalBytes = uiState.cacheTotalBytes,
             onClick = { onOpenPage(SettingsPage.STORAGE) },

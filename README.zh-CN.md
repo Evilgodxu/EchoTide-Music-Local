@@ -18,6 +18,18 @@
 
 > 截图为真机运行画面，曲目封面与歌词版权归原作者所有，仅作界面演示。
 
+## 本地播放版
+
+本仓库（`local-playback` 分支，独立发布仓库 `Evilgodxu/EchoTide-Music-Local`）维护**忆潮音乐 · 本地播放版**：只播放用户设备上的本地音频，外加原有的**应用内更新**（从本仓库 GitHub Release 检查、下载并安装 APK）；主仓库 `Evilgodxu/EchoTide-Music` 继续保留完整功能。
+
+与主分支的差异：
+
+- **无在线功能**：已移除在线搜索与平台切换、在线音源/代理音源导入、在线歌词与封面获取、在线音质/无损升级、搜索历史、第三方在线分享入口及对应数据层与网络代码；搜索页只过滤本地曲库（歌曲 / 歌手 / 专辑 / 播放列表）。
+- **无主题插件**：整套 `.etui` 主题引擎、插件包管理、导入入口、真实屏幕效果与相关设置全部移除，界面只走官方原生 Compose UI。
+- **只保留本地能力**：本地曲库扫描、标签/封面/歌词读取与编辑、歌单/收藏/最近播放、本地播放链路（标准版 / 完整版解码核、USB 独占、重采样、频谱、响度）、播放服务与通知、悬浮窗、定时关闭、均衡器、本地歌词、设置页（仅本地项）。
+- **应用内更新独立发布**：`UpdateManager` 固定查询 `Evilgodxu/EchoTide-Music-Local` 的 Release，避免与主仓库完整版 Release 互相覆盖；版本号与本分支独立维护。
+- **网络与备份**：仅保留应用内更新所需的 `INTERNET` 权限（`ACCESS_NETWORK_STATE` 已移除），除更新检查/下载外无任何网络请求；`allowBackup=false`，云备份与设备迁移全部排除。
+
 ## 技术栈
 
 | 层次 | 技术 |
@@ -31,8 +43,8 @@
 | 导航 | 自建分层覆盖层（播放舞台常驻底层，设置/频谱/元数据等作为覆盖页滑入） |
 | 依赖注入 | 手动 DI（`AppContainer` 组合根 + 各 `XxxScreen` 显式参数注入，模块内部以 `internal` CompositionLocal 共享） |
 | 持久化 | DataStore 1.3.0（Preferences + kotlinx.serialization 类型化存储） |
-| 图片加载 | OkHttp + BitmapFactory，自研内存 LRU 与封面 / 缩略图落盘缓存 |
-| 网络 | OkHttp 5.5.1 |
+| 图片加载 | 本地图片 Uri + BitmapFactory（`LocalImageLoader`），自研内存 LRU 与封面 / 缩略图落盘缓存，不访问网络 |
+| 网络 | OkHttp 5.5.1（仅用于应用内更新检查） |
 | 序列化 | kotlinx.serialization 1.13.0 |
 | 异步 | kotlinx.coroutines 1.11.0 |
 | 图标 | Material Symbols 路径内联为本地 `ImageVector` |
@@ -54,6 +66,7 @@
 
 ### 应用内更新
 
+- **独立发布仓库**：更新源固定为 `Evilgodxu/EchoTide-Music-Local` 的 GitHub Release，主仓库 `EchoTide-Music` 的 Release 不会被本版拉取，避免两个版本互相覆盖。
 - **自主选择标准版 / 完整版**：更新弹窗同时列出 Release 中的标准版（`EchoTideMusic-<版本名>-arm64-v8a.apk`）与 Full 版（`EchoTideMusic-<版本名>-full-arm64-v8a.apk`）附件，默认选中当前安装版本（按 `NativeCodec.lossyCodecsBuilt` 判定），用户可在下载前自由切换。若某次 Release 只上传了其中一个附件，对应选项明确提示不可用或回退到已提供的包，不会把标准包当 Full 包安装。
 - **哈希校验后安装**：`UpdateManager` 一次解析并缓存两个附件的下载地址与 GitHub 资产 SHA-256（`digest`），下载后核对哈希再拉起系统安装器；服务端未给出有效 SHA-256 时拒绝安装，改用浏览器打开所选附件地址。
 
@@ -87,7 +100,7 @@
 │   ├── permission/                       # :core:permission：权限判断与 PermissionMonitor
 │   ├── audio/                            # :core:audio：解复用、解码核、频谱/响度 DSP、重采样、USB 独占
 │   │   └── src/main/cpp/                 # CMake 原生层（echotide_codec / echotide_spectrum / echotide_usb_iso）
-│   ├── data/                             # :core:data：仓库与数据源、DataStore、播放队列、元数据、下载、存储台账 cache
+│   ├── data/                             # :core:data：仓库与数据源、DataStore、播放队列、元数据、本地媒体导入、存储台账 cache
 │   └── ui/                               # :core:ui：主题、AppIcons、骨架组件与 CoverVisuals 窄接口
 ├── feature/
 │   ├── home/                             # :feature:home（公开 HomeScreen）：首页常驻播放舞台（搜索/播放/歌单 Pager）
@@ -97,7 +110,7 @@
 ├── baselineprofile/                      # Baseline Profiles 生成模块（不打包进 APK）
 ├── build-logic/                          # 约定插件（SDK、Java 21、allWarningsAsErrors、Compose、测试等统一配置）
 ├── gradle/                               # libs.versions.toml 版本目录与 wrapper
-├── docs/                                 # 代理音源规范、验证报告、构建性能报告、图标与截图素材
+├── docs/                                 # 本地播放版任务说明、验证报告、构建性能报告、图标与截图素材
 ├── AGENTS.md                             # 项目架构与协作约定
 ├── LICENSE / LICENSE-EXCEPTION
 └── settings.gradle.kts / build.gradle.kts / gradle.properties
@@ -107,15 +120,15 @@
 
 入口结构上，`MainActivity` 为主 Activity；`UsbAttachActivity` 是响应 USB 音频设备接入的透明转发入口；后台播放与媒体会话统一由 `.service.MusicPlaybackService` 承担。
 
-自定义代理音源的接口规范见 [忆潮代理音源规范](docs/忆潮代理音源规范.md)。
+本仓库为本地播放版，仅保留纯本地播放与应用内更新，不包含在线搜索、在线音源、下载、代理音源与主题插件功能；相关历史文档仅保留在主分支 `Evilgodxu/EchoTide-Music`。
 
 ## 缓存与冷启动
 
 `core:data` 的 `cache` 包维护统一缓存台账：
 
 - **分类登记**：`StorageRegistry` 登记具名持久化数据与可写落点根，按 `StorageGroup` 分组、`StorageCategory` 声明是否可清理；可写根内未被条目认领的文件归入对应的 `RESIDUE_*` 残留分类。
-- **统计与清理**：`CacheInventory.sample()` 统计各类文件数与字节数，`detail()` 列出单类最大的 30 项。存储页支持单类清理与一键清理，一键清理范围即 `QUICK_CLEAR_CATEGORIES`（日志、更新包、搜索历史与未登记残留）。
-- **淘汰与复用**：`ThumbnailDiskCache` 按文件数与字节双上限淘汰，`LargeCoverStore` 内存驻留相邻三首并落盘 WebP，`RemoteCoverLoader` 使用按字节计量的内存 LRU；封面与缩略图优先命中内存/落盘缓存。
+- **统计与清理**：`CacheInventory.sample()` 统计各类文件数与字节数，`detail()` 列出单类最大的 30 项。存储页支持单类清理与一键清理，一键清理范围即 `QUICK_CLEAR_CATEGORIES`（日志、更新包与未登记残留）。
+- **淘汰与复用**：`ThumbnailDiskCache` 按文件数与字节双上限淘汰，`LargeCoverStore` 内存驻留相邻三首并落盘 WebP，`LocalImageLoader` 使用按字节计量的内存 LRU 读取本地封面候选；封面与缩略图优先命中内存/落盘缓存。
 - **冷启动恢复**：`BootMirrorStore` 在首帧前预置曲目、进度、播放模式与背景取色；`PlaylistRefresher` 按扫描签名增量补扫；`CurrentCoverCache` 复用落盘封面结果。
 - **中转临时文件**：统一按 `StoragePaths.TEMP_FILE_PREFIXES`（`download` / `upgrade` / `metadata` / `spectrum`）登记，超过 30 分钟的残留会在后续下载或更新写入前回收，手动清理复用同一张登记表。
 
@@ -131,7 +144,7 @@
 | `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`（前台服务） | 后台播放 + 通知栏 / 锁屏控制 |
 | `WAKE_LOCK`（唤醒锁） | 熄屏后维持播放核心运行 |
 | `MODIFY_AUDIO_SETTINGS`（音频设置） | 音频配置与输出设备路由 |
-| `INTERNET`、`ACCESS_NETWORK_STATE`（网络） | 在线搜索、歌词与封面获取、检查更新与下载更新包 |
+| `INTERNET`（网络） | 仅用于应用内更新：检查 GitHub Release 与下载更新包 |
 | `POST_NOTIFICATIONS`（通知） | 版本更新下载完成通知（Android 13+） |
 | `REQUEST_INSTALL_PACKAGES`（安装应用） | 应用内更新时拉起系统安装器 |
 | `WRITE_SETTINGS`（修改系统设置） | 将曲目设为默认来电铃声 / 闹钟铃声 |
@@ -152,8 +165,8 @@
 ### 构建与测试
 
 ```bash
-git clone https://github.com/Evilgodxu/EchoTide-Music.git
-cd EchoTide-Music
+git clone https://github.com/Evilgodxu/EchoTide-Music-Local.git
+cd EchoTide-Music-Local
 
 # 调试包
 ./gradlew assembleDebug
@@ -185,7 +198,7 @@ APK 输出：
 
 `tools/` 下的构建发布、巡检、基准构建与夹具生成脚本仅在本机使用，不再随仓库开源（已被 Git 忽略）；基准对照用的 libFLAC 1.5.0 / libopus 1.6.1 源码快照同样只放本机 `Tmp/official-*`。随仓库运行的单元测试夹具全部由确定性合成信号生成，无商业音频依赖。
 
-发布维护提示：GitHub Release 附件请保持上述两个精确文件名并同时上传标准版与 Full 版，应用内更新按文件名匹配双包；发布前确认两个资产的 SHA-256 `digest` 字段非空。
+发布维护提示：本地播放版的 GitHub Release 发布在独立仓库 `Evilgodxu/EchoTide-Music-Local`，附件请保持上述两个精确文件名并同时上传标准版与 Full 版，应用内更新按文件名匹配双包；发布前确认两个资产的 SHA-256 `digest` 字段非空。请勿将本地播放版 Release 发到主仓库，避免与完整版更新冲突。
 
 ### 发布签名
 
@@ -202,8 +215,7 @@ KEY_PASSWORD=你的别名密码
 
 ## 免责声明
 
-忆潮音乐是一款面向本地曲库的播放器。内置的在线能力覆盖公开的歌曲搜索、封面获取、歌词获取与试听播放；
-代理音源仅用于声明个人网络接口配置，应用按声明的接口规则请求资源。
+忆潮音乐本地播放版是一款纯本地曲库播放器：所有扫描、播放、歌词、封面与编辑都在设备本地完成，不包含任何在线搜索、在线音源、下载或代理音源功能。除应用内更新（检查并下载 GitHub Release 安装包）外，应用不会发起任何网络请求。
 
 ## 致谢
 
@@ -211,9 +223,7 @@ KEY_PASSWORD=你的别名密码
 - FLAC 解码与容器/标签解析按 [RFC 9639](https://www.rfc-editor.org/rfc/rfc9639.html) 对齐，解码与错误处理行为对齐 [libFLAC](https://xiph.org/flac/) 1.5.0（Xiph.Org，BSD-3-Clause）：支持 4–32 位样本（含 33 位侧声道），校验 STREAMINFO 块长与采样率范围、元数据块类型与唯一性、SEEKTABLE 目标帧、帧编码编号位宽以及 Ogg FLAC 映射头/头部包/首页约束；真机解码耗时已与官方 libFLAC 1.5.0 对比，方法与结果见 [FLAC RFC 9639 对齐与验证报告](docs/FLAC-RFC9639-对齐与验证报告.md)
 - MP3 解码的快速 IMDCT 与多相合成参考 [Symphonia](https://github.com/pdeljanov/Symphonia) 的 Lee 蝶形写法（MPL-2.0），DCT-IV 与 DCT-32 算法出自 Szu-Wei Lee、Byeong Gi Lee 的论文
 - APE 解码参考 Monkey's Audio 开发者 Matt Ashland 的官方实现 [MACLib](https://www.monkeysaudio.com/)
-- 网易云音乐搜索服务曾参考 [Qplayer](https://github.com/TIMER-err/qplayer)
 - 列表拖拽排序参考了 [Reorderable](https://github.com/Calvin-LL/Reorderable) 的实现思路，并按本项目需求自行实现
-- 基于 [musicdl](https://github.com/CharlesPikachu/musicdl) 实现网易云音乐、酷狗、酷我、QQ 的 Kotlin 原生搜索服务
 - AAC 解码（LC / HE-AAC / HE-AAC v2 / LD / ELD / USAC）取自 [Fraunhofer FDK AAC](https://github.com/mstorsjo/fdk-aac) 3.0.0 的解码子集，仅保留解码通路、按本项目策略裁剪与重编；上游许可见 [core/audio/src/main/cpp/echotide_codec/aac/fdk/NOTICE](core/audio/src/main/cpp/echotide_codec/aac/fdk/NOTICE)。本地新增了一个扩展参数 `AAC_PCM_OUTPUT_FLOAT`（`libAACdec/src/aacdecoder_lib.cpp`），在量化到 `INT_PCM` 前直接输出浮点时域信号，保留超出满刻度的峰值
 - USB 独占输出的切换时序、采样率时钟读写与等时传输设计参考并致谢 [Flick](https://github.com/moss-apps/Flick)（MIT）及其贡献者；也推荐大家使用 Flick
 - 应用图标由小红书作者「新建文件夹001」（[小红书主页](https://xhslink.cn/o/1dZk6ujEe8N)，ID 5282478962）设计，已获授权使用；素材与说明见 [docs/design/app-icon](docs/design/app-icon/来源说明.md)

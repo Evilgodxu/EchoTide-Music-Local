@@ -10,14 +10,11 @@
     <string name="metadata_cover_remove">移除封面</string>
     <string name="metadata_cover_save">保存封面</string>
     <string name="metadata_cover_same_album">选同专辑</string>
-    <string name="metadata_cover_online">在线刷新</string>
-    <string name="metadata_cover_edit_hint">点击更换</string>
+        <string name="metadata_cover_edit_hint">点击更换</string>
     <string name="metadata_cover_saved">封面已保存到相册</string>
     <string name="metadata_cover_save_failed">封面保存失败</string>
     <string name="metadata_cover_none_to_save">当前没有可保存的封面</string>
-    <string name="metadata_cover_refresh_done">封面已在线刷新</string>
-    <string name="metadata_cover_refresh_failed">在线刷新封面失败</string>
-    <string name="metadata_cover_same_album_title">选择同专辑封面</string>
+        <string name="metadata_cover_same_album_title">选择同专辑封面</string>
     <string name="metadata_cover_same_album_empty">同专辑内没有找到其它封面</string>
     <string name="metadata_cover_same_album_loading">正在读取同专辑封面…</string>
     <string name="metadata_section_basic">基本信息</string>

@@ -1,6 +1,6 @@
 package com.yichao.evilgodxu.feature.metadata
 
-import com.yichao.evilgodxu.core.data.api.normalizedReading
+import com.yichao.evilgodxu.core.data.lyrics.normalizedReading
 import com.yichao.evilgodxu.core.data.metadata.CoverUpdate
 import com.yichao.evilgodxu.core.data.metadata.MusicMetadataCache
 import com.yichao.evilgodxu.core.data.metadata.TagField

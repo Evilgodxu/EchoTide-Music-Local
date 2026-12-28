@@ -12,7 +12,7 @@ internal data class LyricsUiState(
     val hasDisplayTrack: Boolean = false,
     val lines: List<LyricLine> = emptyList(),
     val lyricCachePath: String? = null,
-    // 在线歌词已尝试且失败，避免重复请求
+    // 本地歌词读取失败，避免重复尝试
     val lyricFailed: Boolean = false,
     val isPlaying: Boolean = false,
     // 曲库扫描中，空态文案据此区分

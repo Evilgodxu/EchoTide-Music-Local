@@ -27,44 +27,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yichao.evilgodxu.core.model.MusicSearchSource
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
 import com.yichao.evilgodxu.core.model.RecentCover
 import com.yichao.evilgodxu.core.permission.ensureTrackFileWritable
 import com.yichao.evilgodxu.core.permission.hasImageAccess
 import com.yichao.evilgodxu.core.permission.mediaImagePermission
 import com.yichao.evilgodxu.core.permission.rememberAllFilesAccessRequest
 import com.yichao.evilgodxu.core.ui.CoverContextMenu
-import com.yichao.evilgodxu.core.ui.CoverRefreshDialog
-import com.yichao.evilgodxu.core.ui.CoverReplaceDialog
 import com.yichao.evilgodxu.core.ui.LocalCoverDialog
 import com.yichao.evilgodxu.feature.home.R
 import com.yichao.evilgodxu.feature.home.component.cover.CoverSaveToast
 import com.yichao.evilgodxu.feature.home.component.cover.PortraitCoverUiState
 import com.yichao.evilgodxu.feature.home.component.player.HomeImmersiveCover
 import com.yichao.evilgodxu.feature.home.component.player.MusicErrorBanner
-import com.yichao.evilgodxu.feature.home.rememberOnlinePlatformOptions
 
-// 竖屏封面：长按开菜单，刷新/本地/保存/替换在此闭环；状态来自 ViewModel，本组件只负责渲染
+// 竖屏封面：长按开菜单，本地封面与保存在此闭环；状态来自 ViewModel，本组件只负责渲染
 @Composable
 internal fun PortraitCoverSection(
     uiState: PortraitCoverUiState,
     onOpenMenu: () -> Unit,
     onDismissMenu: () -> Unit,
-    onOnlineCover: () -> Unit,
     onLocalCover: () -> Unit,
     onLoadLocalCovers: () -> Unit,
     onSaveCover: () -> Unit,
     onLocalCoverSelected: (RecentCover) -> Unit,
     onLocalCoverConfirm: () -> Unit,
     onLocalCoverCancel: () -> Unit,
-    onCandidateSelected: (NeteaseSongSearchResult) -> Unit,
-    onSourceSelected: (MusicSearchSource) -> Unit,
-    onRefresh: () -> Unit,
-    onCandidateConfirm: () -> Unit,
-    onCandidateCancel: () -> Unit,
-    onReplaceConfirm: () -> Unit,
-    onReplaceCancel: () -> Unit,
     onDismissSaveFailed: () -> Unit,
     onToastConsumed: () -> Unit,
     topBarInset: Dp,
@@ -111,7 +98,6 @@ internal fun PortraitCoverSection(
         // 长按菜单锚定封面，显示在封面底部
         CoverContextMenu(
             visible = uiState.menuVisible,
-            onOnlineCover = onOnlineCover,
             onLocalCover = {
                 onLocalCover()
                 if (hasImageAccess(context)) {
@@ -155,31 +141,6 @@ internal fun PortraitCoverSection(
             onSelected = onLocalCoverSelected,
             onConfirm = onLocalCoverConfirm,
             onCancel = onLocalCoverCancel,
-        )
-
-        CoverRefreshDialog(
-            platformOptions = rememberOnlinePlatformOptions(),
-            visible = uiState.refreshVisible && !uiState.replaceVisible && !uiState.localVisible,
-            track = uiState.currentTrack,
-            searching = uiState.searching || uiState.saving,
-            candidates = uiState.candidates,
-            source = uiState.source,
-            selectedId = uiState.selectedCandidate?.id,
-            saving = uiState.saving,
-            onCandidateSelected = onCandidateSelected,
-            onSourceSelected = onSourceSelected,
-            onRefresh = onRefresh,
-            onConfirm = onCandidateConfirm,
-            onCancel = onCandidateCancel,
-        )
-
-        CoverReplaceDialog(
-            visible = uiState.replaceVisible,
-            track = uiState.currentTrack,
-            candidate = uiState.selectedCandidate,
-            saving = uiState.saving,
-            onConfirm = onReplaceConfirm,
-            onCancel = onReplaceCancel,
         )
 
         if (uiState.saveFailed) {

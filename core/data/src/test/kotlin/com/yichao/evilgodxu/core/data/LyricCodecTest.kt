@@ -1,12 +1,12 @@
 package com.yichao.evilgodxu.core.data
 
-import com.yichao.evilgodxu.core.data.api.inflateBytes
-import com.yichao.evilgodxu.core.data.api.mergeTranslations
-import com.yichao.evilgodxu.core.data.api.parseKrcText
-import com.yichao.evilgodxu.core.data.api.parseKuwoLrcxText
-import com.yichao.evilgodxu.core.data.api.parseLrcText
-import com.yichao.evilgodxu.core.data.api.parseQrcText
-import com.yichao.evilgodxu.core.data.api.parseWordTimedLrcText
+import com.yichao.evilgodxu.core.data.lyrics.inflateBytes
+import com.yichao.evilgodxu.core.data.lyrics.mergeTranslations
+import com.yichao.evilgodxu.core.data.lyrics.parseKrcText
+import com.yichao.evilgodxu.core.data.lyrics.parseKuwoLrcxText
+import com.yichao.evilgodxu.core.data.lyrics.parseLrcText
+import com.yichao.evilgodxu.core.data.lyrics.parseQrcText
+import com.yichao.evilgodxu.core.data.lyrics.parseWordTimedLrcText
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.Deflater

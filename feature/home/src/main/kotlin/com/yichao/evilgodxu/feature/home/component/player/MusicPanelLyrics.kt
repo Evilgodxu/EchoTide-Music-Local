@@ -71,7 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yichao.evilgodxu.core.data.api.readingDisplayChunks
+import com.yichao.evilgodxu.core.data.lyrics.readingDisplayChunks
 import com.yichao.evilgodxu.core.data.metadata.MusicMetadataCache
 import com.yichao.evilgodxu.core.data.settings.LyricAlignment
 import com.yichao.evilgodxu.core.data.settings.LyricLayoutDefaults
@@ -96,7 +96,7 @@ internal fun LyricsPanel(
     trackId: Long?,
     lines: List<LyricLine>,
     lyricCachePath: String?,
-    // 在线歌词已尝试且失败，避免重复请求
+    // 本地歌词读取失败，避免重复尝试
     lyricFailed: Boolean,
     isPlaying: Boolean,
     // 切曲起步位置取时间轴记录

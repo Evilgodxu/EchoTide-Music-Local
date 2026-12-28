@@ -10,7 +10,7 @@ import com.yichao.evilgodxu.core.data.metadata.CurrentCoverCache
 import com.yichao.evilgodxu.core.data.metadata.LargeCoverStore
 import com.yichao.evilgodxu.core.data.metadata.MusicCoverLoader
 import com.yichao.evilgodxu.core.data.metadata.extractCoverBackgroundColors
-import com.yichao.evilgodxu.core.data.remote.RemoteCoverLoader
+import com.yichao.evilgodxu.core.data.metadata.LocalImageLoader
 import com.yichao.evilgodxu.core.ui.CoverVisuals
 import com.yichao.evilgodxu.core.ui.LocalCoverVisuals
 import com.yichao.evilgodxu.di.AppContainer
@@ -38,8 +38,8 @@ internal fun ProvideAppDependencies(container: AppContainer, content: @Composabl
             largeCoverLoader = { track -> LargeCoverStore.get(appContext, track) },
             sharedColorProvider = { track -> CoverColorCache.get(track.audioUri)?.representative },
             coverColorDeriver = { bitmap -> extractCoverBackgroundColors(bitmap)?.representative },
-            remoteCoverPeeker = { url, sizePx -> RemoteCoverLoader.peek(url, sizePx) },
-            remoteCoverLoader = { url, sizePx -> RemoteCoverLoader.load(appContext, url, sizePx) },
+            localImagePeeker = { url, sizePx -> LocalImageLoader.peek(url, sizePx) },
+            localImageLoader = { url, sizePx -> LocalImageLoader.load(appContext, url, sizePx) },
         )
     }
     CompositionLocalProvider(

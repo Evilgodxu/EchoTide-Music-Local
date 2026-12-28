@@ -1,6 +1,6 @@
 package com.yichao.evilgodxu.core.data
 
-import com.yichao.evilgodxu.core.data.download.audioExtensionOf
+import com.yichao.evilgodxu.core.data.library.audioExtensionOf
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

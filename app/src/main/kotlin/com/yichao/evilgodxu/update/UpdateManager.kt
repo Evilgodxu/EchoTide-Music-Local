@@ -10,7 +10,6 @@ import androidx.core.net.toUri
 import com.yichao.evilgodxu.R
 import com.yichao.evilgodxu.core.common.CrashLogManager
 import com.yichao.evilgodxu.core.common.selfPackageInfo
-import com.yichao.evilgodxu.core.data.api.MusicHttpClient
 import com.yichao.evilgodxu.core.data.persistence.StoragePaths
 import java.io.File
 import java.security.MessageDigest
@@ -61,7 +60,8 @@ object UpdateManager {
     private const val TAG = "UpdateManager"
 
     private const val GITHUB_OWNER = "Evilgodxu"
-    private const val GITHUB_REPO = "EchoTide-Music"
+    // 本地播放版单独发布，避免与主仓库完整版 Release 互相覆盖更新
+    private const val GITHUB_REPO = "EchoTide-Music-Local"
     const val GITHUB_REPOSITORY_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
 
     private val fullApkNameRegex = Regex("^EchoTideMusic-.+-full-arm64-v8a\\.apk$", RegexOption.IGNORE_CASE)
@@ -194,7 +194,7 @@ object UpdateManager {
             .header("X-GitHub-Api-Version", "2026-03-10")
             .header("User-Agent", "EchoTideMusic/$GITHUB_REPO")
             .build()
-        return MusicHttpClient.client.newCall(request).execute().use { resp ->
+        return UpdateHttpClient.client.newCall(request).execute().use { resp ->
             val text = resp.body.string().orEmpty()
             if (!resp.isSuccessful) throw IllegalStateException("更新服务响应异常: HTTP ${resp.code}")
             text

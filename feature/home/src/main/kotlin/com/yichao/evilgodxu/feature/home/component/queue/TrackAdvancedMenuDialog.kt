@@ -1,14 +1,8 @@
 package com.yichao.evilgodxu.feature.home.component.queue
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yichao.evilgodxu.core.ui.AppDialog
 import com.yichao.evilgodxu.core.ui.AppIcons
 import com.yichao.evilgodxu.core.ui.DialogOption
@@ -31,15 +25,6 @@ internal fun TrackAdvancedMenuDialog(
         onDismiss = onDismiss,
         title = stringResource(R.string.playlist_advanced_menu_title),
     ) {
-        // 置灰原因随菜单给出，避免被当成故障
-        if (!actionsEnabled) {
-            Text(
-                text = stringResource(R.string.playlist_advanced_unavailable),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-            )
-            Spacer(Modifier.height(4.dp))
-        }
         DialogOption(
             icon = AppIcons.Share,
             label = stringResource(R.string.playlist_advanced_menu_share),

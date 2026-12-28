@@ -192,10 +192,8 @@ private fun HomeHost(
         artistOrderStore = container.artistOrderStore,
         albumOrderStore = container.albumOrderStore,
         favoriteOrderStore = container.favoriteOrderStore,
-        proxySourceStore = container.proxySourceStore,
         metadataEnricher = container.metadataEnricher,
         playlistRefresher = container.playlistRefresher,
-        uiPluginRepository = container.uiPluginRepository,
         settingsRepository = container.settingsRepository,
         onOpenSettings = onOpenSettings,
         onOpenSpectrum = onOpenSpectrum,
@@ -207,7 +205,6 @@ private fun HomeHost(
 @Composable
 private fun MetadataHost(container: AppContainer, trackId: Long, onBack: () -> Unit) {
     MetadataScreen(
-        proxySourceStore = container.proxySourceStore,
         playbackState = container.playbackState,
         trackId = trackId,
         onBack = onBack,
@@ -220,8 +217,6 @@ private fun SettingsHost(container: AppContainer, onBack: () -> Unit) {
     val revealTheme = LocalThemeTransitionController.current
     SettingsScreen(
         settingsRepository = container.settingsRepository,
-        proxySourceStore = container.proxySourceStore,
-        uiPluginRepository = container.uiPluginRepository,
         replayGainBatch = container.replayGainBatch,
         onRevealThemeAt = revealTheme::revealAt,
         onCheckForUpdate = { updateViewModel.checkForUpdate(force = true) },

@@ -1,12 +1,12 @@
 package com.yichao.evilgodxu.core.data
 
-import com.yichao.evilgodxu.core.data.api.encodeReadingBlock
-import com.yichao.evilgodxu.core.data.api.normalizedReading
-import com.yichao.evilgodxu.core.data.api.parseReadingBlock
-import com.yichao.evilgodxu.core.data.api.parseWordTimedLrcText
-import com.yichao.evilgodxu.core.data.api.readingDisplayChunks
-import com.yichao.evilgodxu.core.data.api.readingEditorDraft
-import com.yichao.evilgodxu.core.data.api.reconcileReading
+import com.yichao.evilgodxu.core.data.lyrics.encodeReadingBlock
+import com.yichao.evilgodxu.core.data.lyrics.normalizedReading
+import com.yichao.evilgodxu.core.data.lyrics.parseReadingBlock
+import com.yichao.evilgodxu.core.data.lyrics.parseWordTimedLrcText
+import com.yichao.evilgodxu.core.data.lyrics.readingDisplayChunks
+import com.yichao.evilgodxu.core.data.lyrics.readingEditorDraft
+import com.yichao.evilgodxu.core.data.lyrics.reconcileReading
 import com.yichao.evilgodxu.core.data.metadata.MusicMetadataCache
 import com.yichao.evilgodxu.core.model.LyricLine
 import com.yichao.evilgodxu.core.model.LyricReading

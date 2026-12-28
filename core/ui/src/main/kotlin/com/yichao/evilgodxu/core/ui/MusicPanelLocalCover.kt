@@ -73,7 +73,7 @@ private fun LocalCoverContent(
                     modifier = Modifier.size(84.dp).clip(RoundedCornerShape(8.dp)).clickable { onSelected(cover) },
                     contentAlignment = Alignment.Center
                 ) {
-                    RemoteCover(
+                    LocalImage(
                         url = cover.uri,
                         contentDescription = stringResource(R.string.music_panel_local_cover),
                         targetSize = 84.dp,

@@ -1,6 +1,5 @@
 package com.yichao.evilgodxu.feature.settings
 
-import com.yichao.evilgodxu.core.data.proxy.ProxySourceSpec
 import com.yichao.evilgodxu.feature.settings.FakeSettingsRepository
 import com.yichao.evilgodxu.core.data.settings.ThemeMode
 import com.yichao.evilgodxu.core.model.GainBatchStage
@@ -16,7 +15,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -43,13 +41,12 @@ class SettingsViewModelTest {
     ) = SettingsViewModel(repository, environment)
 
     @Test
-    fun `版本与代理列表在初始化时取自环境`() = runTest(dispatcher) {
+    fun `版本在初始化时取自环境`() = runTest(dispatcher) {
         val viewModel = viewModel(environment = FakeSettingsEnvironment(appVersion = "6.2.4"))
 
         advanceUntilIdle()
 
         assertEquals("6.2.4", viewModel.uiState.value.version)
-        assertTrue(viewModel.uiState.value.proxySources.isEmpty())
     }
 
     @Test
@@ -81,13 +78,9 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `三级页面逐级返回回到来路而非根页`() = runTest(dispatcher) {
+    fun `二级页面返回回到根页`() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.openPage(SettingsPage.APPEARANCE)
-        viewModel.openPage(SettingsPage.UI_PLUGIN)
-        assertEquals(SettingsPage.UI_PLUGIN, viewModel.uiState.value.page)
-
-        viewModel.onPageBack()
         assertEquals(SettingsPage.APPEARANCE, viewModel.uiState.value.page)
 
         viewModel.onPageBack()
@@ -231,20 +224,6 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `代理源启停与移除透传到环境`() = runTest(dispatcher) {
-        val environment = FakeSettingsEnvironment()
-        val viewModel = viewModel(environment = environment)
-
-        advanceUntilIdle()
-        viewModel.setProxySourceEnabled("示例音源", false)
-        viewModel.removeProxySource("示例音源")
-        advanceUntilIdle()
-
-        assertEquals(listOf("示例音源" to false), environment.proxySourceEnabledChanges)
-        assertEquals(listOf("示例音源"), environment.proxySourceRemovals)
-    }
-
-    @Test
     fun `开始批量增益透传到环境`() = runTest(dispatcher) {
         val environment = FakeSettingsEnvironment()
         val viewModel = viewModel(environment = environment)
@@ -254,65 +233,6 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertTrue(environment.gainBatchStarted)
-    }
-
-    @Test
-    fun `导入失败时置位提示`() = runTest(dispatcher) {
-        val environment = FakeSettingsEnvironment(
-            importResult = ProxyImportMessage(text = "格式不支持", failed = true),
-        )
-        val viewModel = viewModel(environment = environment)
-
-        advanceUntilIdle()
-        viewModel.importProxySource("not-a-source")
-
-        advanceUntilIdle()
-
-        assertEquals("格式不支持", viewModel.uiState.value.proxyImportMessage)
-        assertTrue(viewModel.uiState.value.proxyImportFailed)
-    }
-
-    @Test
-    fun `清除导入提示后状态归零`() = runTest(dispatcher) {
-        val environment = FakeSettingsEnvironment(
-            importResult = ProxyImportMessage(text = "格式不支持", failed = true),
-        )
-        val viewModel = viewModel(environment = environment)
-
-        advanceUntilIdle()
-        viewModel.importProxySource("not-a-source")
-        advanceUntilIdle()
-
-        viewModel.clearProxyImportMessage()
-
-        assertNull(viewModel.uiState.value.proxyImportMessage)
-        assertFalse(viewModel.uiState.value.proxyImportFailed)
-    }
-
-    @Test
-    fun `外部存储变化会刷新代理列表`() = runTest(dispatcher) {
-        val environment = FakeSettingsEnvironment()
-        val viewModel = viewModel(environment = environment)
-
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.proxySources.isEmpty())
-
-        environment.setSources(
-            listOf(
-                ProxySourceSpec(
-                    name = "示例音源",
-                    version = "1",
-                    author = "",
-                    homepage = "",
-                    description = "",
-                    platforms = emptyMap(),
-                    rawJson = "{}",
-                ),
-            ),
-        )
-        advanceUntilIdle()
-
-        assertEquals(1, viewModel.uiState.value.proxySources.size)
     }
 
     @Test

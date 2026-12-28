@@ -23,7 +23,7 @@ import com.yichao.evilgodxu.feature.home.component.panel.HomePage
 import com.yichao.evilgodxu.feature.home.component.panel.HomePanelState
 import com.yichao.evilgodxu.feature.home.component.panel.HomePanels
 import com.yichao.evilgodxu.feature.home.component.player.PortraitPlayerHost
-import com.yichao.evilgodxu.feature.home.component.search.onlineSearchViewModel
+import com.yichao.evilgodxu.feature.home.component.search.localSearchViewModel
 import com.yichao.evilgodxu.feature.home.component.shell.HomeShell
 import com.yichao.evilgodxu.feature.home.component.swipe.rememberHomeTrackSwipeGesture
 import com.yichao.evilgodxu.feature.home.component.timer.homeTimerViewModel
@@ -72,8 +72,8 @@ internal fun CompactAssembly(
     // 定时关闭：定时对话框与播放面板开关共用同一份状态
     val timerViewModel = homeTimerViewModel()
     val timerState by timerViewModel.uiState.collectAsStateWithLifecycle()
-    // 播放页「在线搜索」入口与搜索页面板共用同一份在线搜索状态
-    val onlineSearchViewModel = onlineSearchViewModel()
+    // 播放页「搜索」入口与搜索页面板共用同一份本地搜索状态
+    val localSearchViewModel = localSearchViewModel()
     val topBarWindowInsets = rememberStatusBarTopInsets()
     val statusBarTopInset = with(LocalDensity.current) {
         topBarWindowInsets.getTop(this).toDp()
@@ -113,9 +113,9 @@ internal fun CompactAssembly(
                         panelState.playlistVisible = false
                         panelState.audioInfoVisible = true
                     },
-                    // 菜单「在线搜索」：切到搜索页并自动搜
-                    onOpenOnlineSearch = { query ->
-                        onlineSearchViewModel.onSearchFor(query)
+                    // 菜单「搜索」：切到搜索页并自动搜本地曲库
+                    onOpenSearch = { query ->
+                        localSearchViewModel.onSearchFor(query)
                         panelState.goToPage(HomePage.SEARCH)
                     },
                     // 点击歌手：切歌单面板并进该歌手

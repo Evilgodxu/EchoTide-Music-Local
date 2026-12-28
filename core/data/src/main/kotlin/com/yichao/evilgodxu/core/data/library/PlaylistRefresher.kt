@@ -3,7 +3,6 @@ package com.yichao.evilgodxu.core.data.library
 import android.content.Context
 import com.yichao.evilgodxu.core.common.R
 import com.yichao.evilgodxu.core.data.metadata.EmbeddedTagBackfill
-import com.yichao.evilgodxu.core.data.panel.normalizeTitle
 import com.yichao.evilgodxu.core.data.playback.format.trackFormatCategory
 import com.yichao.evilgodxu.core.data.playback.state.MusicPlaybackState
 import com.yichao.evilgodxu.core.data.playlist.AlbumOrderStore
@@ -45,11 +44,8 @@ class PlaylistRefresher(
                 val tracks = MusicScanner.scan(context)
                 // 合并、索引与排序放 IO，避免占用主线程
                 val sortedLibrary = withContext(Dispatchers.IO) {
-                    // 在线曲目仅保留当前播放项，其余丢弃
-                    val activeId = state.currentTrack?.id
-                    val externalTracks = state.playlist.filter {
-                        it.path.isBlank() && (!it.isOnlinePlay || it.id == activeId)
-                    }
+                    // 仅保留无本地路径的外部条目
+                    val externalTracks = state.playlist.filter { it.path.isBlank() }
                     // 按真实文件路径合并去重，避免同文件多条目
                     val mergedBase = (tracks + externalTracks).distinctBy { trackIdentityKey(context, it) }
                     // 以全量库建缓存索引，避免切歌单丢引用
@@ -69,8 +65,6 @@ class PlaylistRefresher(
                             val fallback = cached ?: previousByTitleArtist[titleArtistKey(labeled)]
                             if (fallback == null) return@map labeled
                             labeled.copy(
-                                neteaseId = fallback.neteaseId,
-                                neteaseCoverUrl = fallback.neteaseCoverUrl,
                                 lyricCachePath = fallback.lyricCachePath,
                                 lyricLines = fallback.lyricLines,
                                 lyricFailed = fallback.lyricFailed,

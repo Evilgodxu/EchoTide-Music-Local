@@ -7,7 +7,7 @@ import java.net.URI
 
 /**
  * 本地条目键到随机读源的解析：支持普通路径、`file://` URI 与交给调用方处理的 `content://` URI。
- * 在线地址不在这里处理，由调用方走 HTTP 读源；其余按本地文件系统路径打开。
+ * 在线地址不在本地播放版支持范围内，按非法来源拒绝。
  */
 object LocalTrackSources {
 
@@ -19,7 +19,7 @@ object LocalTrackSources {
      * @param openContent 打开 `content://` URI 的实现；返回 null 表示没有接管
      */
     fun open(sourceKey: String, openContent: (String) -> RandomAccessSource?): RandomAccessSource {
-        if (isOnline(sourceKey)) throw IOException("在线地址需走 HTTP 读源：$sourceKey")
+        if (isOnline(sourceKey)) throw IOException("不支持在线音频地址：$sourceKey")
         if (sourceKey.startsWith(CONTENT_SCHEME)) {
             return openContent(sourceKey) ?: throw IOException("无法打开内容 URI：$sourceKey")
         }

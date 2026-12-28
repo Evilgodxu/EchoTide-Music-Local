@@ -3,8 +3,6 @@ package com.yichao.evilgodxu.feature.home.component.playlist.info
 import androidx.compose.runtime.Immutable
 import com.yichao.evilgodxu.core.data.metadata.TagField
 import com.yichao.evilgodxu.core.model.AudioSignalPathFormat
-import com.yichao.evilgodxu.core.model.MusicSearchSource
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
 
 /** 专辑「信息」栏展示内容：标签按字段，规格读得到才给 */
 @Immutable
@@ -19,22 +17,11 @@ internal class AlbumTrackInfo(
     val format: AudioSignalPathFormat?,
 )
 
-/** 专辑「信息」栏快照：读取结果、补全候选对话框与写入方式对话框的全部状态 */
+/** 专辑「信息」栏快照：读取结果 */
 @Immutable
 internal data class AlbumInfoUiState(
     val trackId: Long? = null,
     // 信息未读完前标题回落曲目内存态
     val fallbackTitle: String = "",
     val info: AlbumTrackInfo? = null,
-    val fillVisible: Boolean = false,
-    val fillModeVisible: Boolean = false,
-    val fillApplying: Boolean = false,
-    val fillOverwrite: Boolean = false,
-    val fillSelectedId: Long? = null,
-    // 以下三项由播放状态里的全局补全状态派生
-    val fillSearching: Boolean = false,
-    val fillSource: MusicSearchSource = MusicSearchSource.NETEASE,
-    val fillCandidates: List<NeteaseSongSearchResult> = emptyList(),
-    // 一次性 Toast 文案，显示后复位
-    val fillMessage: String? = null,
 )

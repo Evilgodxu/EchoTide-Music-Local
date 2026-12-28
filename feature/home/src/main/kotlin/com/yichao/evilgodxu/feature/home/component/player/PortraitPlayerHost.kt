@@ -2,9 +2,7 @@ package com.yichao.evilgodxu.feature.home.component.player
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -16,10 +14,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.yichao.evilgodxu.feature.home.LocalHomeDependencies
 import com.yichao.evilgodxu.feature.home.compact.player.PortraitPlayer
 import com.yichao.evilgodxu.feature.home.component.analysis.LibraryAnalysisController
-import com.yichao.evilgodxu.feature.home.component.dialog.LyricsRefreshViewModel
-import com.yichao.evilgodxu.feature.home.component.dialog.PlaybackLyricsRefreshSource
 
-// 竖屏播放页接线：组装页面自身状态与歌词刷新对话框状态；工厂在非组合上下文执行，依赖先取出
+// 竖屏播放页接线：组装页面自身状态；工厂在非组合上下文执行，依赖先取出
 @Composable
 internal fun PortraitPlayerHost(
     modifier: Modifier = Modifier,
@@ -38,7 +34,8 @@ internal fun PortraitPlayerHost(
     onPlaylistVisibilityChange: (Boolean) -> Unit,
     // 上滑播放键唤出音频信息
     onAudioInfoOpen: () -> Unit = {},
-    onOpenOnlineSearch: (String) -> Unit = {},
+    // 曲目信息菜单搜索：切到本地搜索页
+    onOpenSearch: (String) -> Unit = {},
     // 点击歌手信息：跳转到该歌手的歌单页
     onOpenArtistPlaylist: (String) -> Unit = {},
     // 「查看频谱」：跳转频谱页
@@ -47,7 +44,6 @@ internal fun PortraitPlayerHost(
     onOpenMetadata: (Long) -> Unit = {},
 ) {
     val playbackState = LocalHomeDependencies.current.playbackState
-    val appContext = LocalContext.current.applicationContext
     val context = LocalContext.current
     val viewModel: PortraitPlayerViewModel<Uri> = viewModel(
         factory = viewModelFactory {
@@ -56,19 +52,7 @@ internal fun PortraitPlayerHost(
             }
         },
     )
-    val lyricsRefreshViewModel: LyricsRefreshViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer {
-                LyricsRefreshViewModel(PlaybackLyricsRefreshSource(playbackState, appContext))
-            }
-        },
-    )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val lyricsRefreshState by lyricsRefreshViewModel.uiState.collectAsStateWithLifecycle()
-    // 离开竖屏页（切横屏等）时收起对话框，避免 VM 是 Activity 作用域导致返回时残留
-    DisposableEffect(Unit) {
-        onDispose { lyricsRefreshViewModel.onCancel() }
-    }
     PortraitPlayer(
         modifier = modifier,
         mediaAudioGranted = mediaAudioGranted,
@@ -79,21 +63,14 @@ internal fun PortraitPlayerHost(
         playlistVisible = playlistVisible,
         onPlaylistVisibilityChange = onPlaylistVisibilityChange,
         onAudioInfoOpen = onAudioInfoOpen,
-        onOpenOnlineSearch = onOpenOnlineSearch,
+        onOpenSearch = onOpenSearch,
         onOpenArtistPlaylist = onOpenArtistPlaylist,
         onOpenSpectrum = onOpenSpectrum,
         onOpenMetadata = onOpenMetadata,
         uiState = uiState,
-        lyricsRefreshState = lyricsRefreshState,
         onOpenLyricsMenu = viewModel::onOpenLyricsMenu,
         onDismissLyricsMenu = viewModel::onDismissLyricsMenu,
         onLocalLyricsPicked = viewModel::onLocalLyricsPicked,
         onImportFailedDismissed = viewModel::onImportFailedDismissed,
-        onLyricsRefreshOpen = lyricsRefreshViewModel::onOpen,
-        onLyricsRefreshCandidateSelected = lyricsRefreshViewModel::onCandidateSelected,
-        onLyricsRefreshSourceSelected = lyricsRefreshViewModel::onSourceSelected,
-        onLyricsRefreshRefresh = lyricsRefreshViewModel::onRefresh,
-        onLyricsRefreshConfirm = lyricsRefreshViewModel::onConfirm,
-        onLyricsRefreshCancel = lyricsRefreshViewModel::onCancel,
     )
 }

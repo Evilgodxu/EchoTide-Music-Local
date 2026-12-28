@@ -13,12 +13,11 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** 进度区状态持有者：快照桥接、拖动跳转换算与无损升级请求 */
+/** 进度区状态持有者：快照桥接与拖动跳转换算 */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProgressViewModelTest {
 
@@ -41,13 +40,12 @@ class ProgressViewModelTest {
         runCurrent()
 
         val state = viewModel.uiState.value
-        assertEquals(TRACK_ID, state.displayTrackId)
+        assertEquals(1L, state.displayTrackId)
         assertEquals(200_000L, state.durationMs)
         assertEquals(50_000L, state.positionMs)
         assertEquals(190_000L, state.seekableDurationMs)
         assertEquals("audio/flac", state.format?.format)
         assertEquals(AudioOutputDevice.Bluetooth, state.outputDevice)
-        assertFalse(state.losslessUpgradeRequested)
     }
 
     @Test
@@ -60,35 +58,6 @@ class ProgressViewModelTest {
         runCurrent()
 
         assertEquals(61_000L, viewModel.uiState.value.positionMs)
-    }
-
-    @Test
-    fun `点击可升级的格式条发出一次性请求，处理后复位`() = runTest(dispatcher) {
-        val source = FakeProgressSource()
-        val viewModel = ProgressViewModel(source)
-        runCurrent()
-
-        viewModel.onFormatClick()
-        runCurrent()
-        assertTrue(viewModel.uiState.value.losslessUpgradeRequested)
-
-        viewModel.onLosslessUpgradeHandled()
-        runCurrent()
-        assertFalse(viewModel.uiState.value.losslessUpgradeRequested)
-    }
-
-    @Test
-    fun `曲目不可升级时点击格式条不发出请求`() = runTest(dispatcher) {
-        val source = FakeProgressSource().apply {
-            replace(state.value.copy(canUpgradeLossless = false))
-        }
-        val viewModel = ProgressViewModel(source)
-        runCurrent()
-
-        viewModel.onFormatClick()
-        runCurrent()
-
-        assertFalse(viewModel.uiState.value.losslessUpgradeRequested)
     }
 
     @Test
@@ -123,10 +92,6 @@ class ProgressViewModelTest {
 
         assertTrue(source.seeks.isEmpty())
     }
-
-    private companion object {
-        const val TRACK_ID = 1L
-    }
 }
 
 private class FakeProgressSource : ProgressSource {
@@ -145,7 +110,6 @@ private class FakeProgressSource : ProgressSource {
                 bitrate = 900,
             ),
             outputDevice = AudioOutputDevice.Bluetooth,
-                canUpgradeLossless = true,
         )
     )
     val seeks = mutableListOf<Long>()

@@ -27,8 +27,6 @@ import com.yichao.evilgodxu.feature.settings.SettingsUiState
 import com.yichao.evilgodxu.feature.settings.component.SettingsPane
 import com.yichao.evilgodxu.feature.settings.component.appearance.AppearancePane
 import com.yichao.evilgodxu.feature.settings.component.playback.PlaybackModePane
-import com.yichao.evilgodxu.feature.settings.component.proxy.ProxySourcePane
-import com.yichao.evilgodxu.feature.settings.component.uip.UiPluginPane
 import com.yichao.evilgodxu.feature.settings.level.storage.CachePane
 import com.yichao.evilgodxu.feature.settings.level.typography.TypographyPane
 
@@ -50,17 +48,6 @@ internal fun SettingsAssembly(
     onVolumeGainChange: (Boolean) -> Unit,
     onGainBatchClick: () -> Unit,
     onVersionClick: () -> Unit,
-    onProxySourceImport: (String) -> Unit,
-    onProxySourceToggle: (String, Boolean) -> Unit,
-    onProxySourceRemove: (String) -> Unit,
-    onProxyImportMessageDismiss: () -> Unit,
-    onUiPluginImportUri: (String) -> Unit,
-    onUiPluginImportUrl: (String) -> Unit,
-    onUiPluginSelect: (String) -> Unit,
-    onUiPluginRemove: (String) -> Unit,
-    onUiPluginOpenLicense: (String) -> Unit,
-    onUiPluginCloseLicense: () -> Unit,
-    onUiPluginMessageDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val page = uiState.page
@@ -79,8 +66,6 @@ internal fun SettingsAssembly(
                         stringResource(R.string.settings_entry_appearance)
                     SettingsPage.PLAYBACK_MODE -> stringResource(R.string.settings_entry_playback_mode)
                     SettingsPage.TYPOGRAPHY -> stringResource(R.string.settings_typography_title)
-                    SettingsPage.PROXY_SOURCE -> stringResource(R.string.settings_entry_proxy_source)
-                    SettingsPage.UI_PLUGIN -> stringResource(R.string.settings_uip_title)
                     SettingsPage.STORAGE -> stringResource(R.string.settings_cache_entry_title)
                 },
                 onBack = if (page == SettingsPage.ROOT) onBack else onPageBack,
@@ -124,9 +109,6 @@ internal fun SettingsAssembly(
                             onThemeClick = onThemeClick,
                             onWordByWordRenderingChange = onWordByWordRenderingChange,
                             onBackgroundFlowChange = onBackgroundFlowChange,
-                            uiPluginInstalledCount = uiState.uiPlugins.size,
-                            uiPluginActiveName = uiState.uiPlugins.firstOrNull { it.id == uiState.activeUiPluginId && uiState.uiPluginActiveError == null }?.name,
-                            onUiPluginClick = { onOpenPage(SettingsPage.UI_PLUGIN) },
                         )
 
                         SettingsPage.PLAYBACK_MODE -> PlaybackModePane(
@@ -149,38 +131,7 @@ internal fun SettingsAssembly(
                         // 排版与存储自带状态，只放进内容区
                         SettingsPage.TYPOGRAPHY -> TypographyPane(innerPadding = innerPadding)
 
-                        SettingsPage.PROXY_SOURCE -> ProxySourcePane(
-                            sources = uiState.proxySources,
-                            importMessage = uiState.proxyImportMessage,
-                            importFailed = uiState.proxyImportFailed,
-                            innerPadding = innerPadding,
-                            onImport = onProxySourceImport,
-                            onToggle = onProxySourceToggle,
-                            onRemove = onProxySourceRemove,
-                            onMessageDismiss = onProxyImportMessageDismiss,
-                        )
-
                         SettingsPage.STORAGE -> CachePane(innerPadding = innerPadding)
-
-                        SettingsPage.UI_PLUGIN -> UiPluginPane(
-                            plugins = uiState.uiPlugins,
-                            activePluginId = uiState.activeUiPluginId,
-                            activeError = uiState.uiPluginActiveError,
-                            busy = uiState.uiPluginBusy,
-                            message = uiState.uiPluginMessage,
-                            messageFailed = uiState.uiPluginMessageFailed,
-                            messageSuccess = uiState.uiPluginMessageSuccess,
-                            licenseTitle = uiState.uiPluginLicenseTitle,
-                            licenseTexts = uiState.uiPluginLicenseTexts,
-                            innerPadding = innerPadding,
-                            onImportUri = onUiPluginImportUri,
-                            onImportUrl = onUiPluginImportUrl,
-                            onSelect = onUiPluginSelect,
-                            onRemove = onUiPluginRemove,
-                            onOpenLicense = onUiPluginOpenLicense,
-                            onCloseLicense = onUiPluginCloseLicense,
-                            onMessageDismiss = onUiPluginMessageDismiss,
-                        )
                     }
                 }
             }
@@ -191,6 +142,5 @@ internal fun SettingsAssembly(
 private val SettingsPage.pageNavDepth: Int
     get() = when (this) {
         SettingsPage.ROOT -> 0
-        SettingsPage.UI_PLUGIN -> 2
         else -> 1
     }

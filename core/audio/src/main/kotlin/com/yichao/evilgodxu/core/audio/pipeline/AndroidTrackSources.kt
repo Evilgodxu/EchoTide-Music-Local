@@ -12,16 +12,13 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 
 /**
- * 生产环境的条目数据源入口：在线地址走 HTTP Range 随机读，内容 URI 经 ContentResolver 打开，
- * 其余按本地文件路径打开。交给 [ContainerTrackOpener] 作为 `openSource`。
+ * 生产环境的条目数据源入口：内容 URI 经 ContentResolver 打开，其余按本地文件路径打开。
+ * 交给 [ContainerTrackOpener] 作为 `openSource`。
  */
 fun androidTrackSourceOpener(context: Context): (TimelineEntry) -> RandomAccessSource {
     val appContext = context.applicationContext
     return { entry ->
-        when {
-            LocalTrackSources.isOnline(entry.sourceKey) -> HttpRandomAccessSource.open(entry.sourceKey)
-            else -> LocalTrackSources.open(entry.sourceKey) { uri -> openContentSource(appContext, uri) }
-        }
+        LocalTrackSources.open(entry.sourceKey) { uri -> openContentSource(appContext, uri) }
     }
 }
 

@@ -41,8 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.yichao.evilgodxu.core.model.MusicSearchSource
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
 import com.yichao.evilgodxu.core.permission.ensureTrackFileWritable
 import com.yichao.evilgodxu.core.permission.rememberAllFilesAccessRequest
 import com.yichao.evilgodxu.core.ui.LocalIsTopLayer
@@ -54,10 +52,7 @@ import com.yichao.evilgodxu.feature.home.R
 import com.yichao.evilgodxu.feature.home.component.analysis.LibraryAnalysisController
 import com.yichao.evilgodxu.feature.home.component.analysis.LibraryAnalysisSheetHost
 import com.yichao.evilgodxu.feature.home.component.cover.PortraitCoverSectionHost
-import com.yichao.evilgodxu.feature.home.component.dialog.LosslessUpgradeDialogHost
-import com.yichao.evilgodxu.feature.home.component.dialog.LyricsRefreshUiState
 import com.yichao.evilgodxu.feature.home.component.lyrics.PortraitLyricsSectionHost
-import com.yichao.evilgodxu.feature.home.component.player.LyricsRefreshDialog
 import com.yichao.evilgodxu.feature.home.component.player.MusicErrorBanner
 import com.yichao.evilgodxu.feature.home.component.player.PlayerControlsHost
 import com.yichao.evilgodxu.feature.home.component.player.PortraitPlayerUiState
@@ -88,7 +83,7 @@ internal fun PortraitPlayer(
     onPlaylistVisibilityChange: (Boolean) -> Unit,
     // 上滑播放键唤出音频信息
     onAudioInfoOpen: () -> Unit,
-    onOpenOnlineSearch: (String) -> Unit,
+    onOpenSearch: (String) -> Unit,
     // 点击歌手信息：跳转到该歌手的歌单页
     onOpenArtistPlaylist: (String) -> Unit,
     // 「查看频谱」：跳转频谱页
@@ -96,17 +91,10 @@ internal fun PortraitPlayer(
     // 「编辑元数据」：跳转元数据页
     onOpenMetadata: (Long) -> Unit,
     uiState: PortraitPlayerUiState,
-    lyricsRefreshState: LyricsRefreshUiState,
     onOpenLyricsMenu: () -> Unit,
     onDismissLyricsMenu: () -> Unit,
     onLocalLyricsPicked: (Uri) -> Unit,
     onImportFailedDismissed: () -> Unit,
-    onLyricsRefreshOpen: () -> Unit,
-    onLyricsRefreshCandidateSelected: (NeteaseSongSearchResult) -> Unit,
-    onLyricsRefreshSourceSelected: (MusicSearchSource) -> Unit,
-    onLyricsRefreshRefresh: () -> Unit,
-    onLyricsRefreshConfirm: () -> Unit,
-    onLyricsRefreshCancel: () -> Unit,
 ) {
     // 弹层展开时返回键收起；被压住时让出
     BackHandler(
@@ -121,7 +109,6 @@ internal fun PortraitPlayer(
 
     // 进度由全局 ticker 驱动
 
-    val context = LocalContext.current
     val requestAllFilesAccess = rememberAllFilesAccessRequest()
 
     val lyricsImportLauncher = rememberLauncherForActivityResult(
@@ -129,7 +116,6 @@ internal fun PortraitPlayer(
     ) { uri ->
         if (uri != null) onLocalLyricsPicked(uri)
     }
-    var showLosslessUpgrade by remember { mutableStateOf(false) }
     // 模式展开态；点其它区域或选定后收起
     var playModeSelectorExpanded by remember { mutableStateOf(false) }
     // 播放键横向滑动调音量，浮层贴左侧竖向显示
@@ -182,10 +168,6 @@ internal fun PortraitPlayer(
                             onDismissLyricsMenu()
                             uiState.currentTrackId?.let(onOpenMetadata)
                         },
-                        onOnlineSearch = {
-                            onDismissLyricsMenu()
-                            onLyricsRefreshOpen()
-                        },
                         onLocalImport = {
                             onDismissLyricsMenu()
                             lyricsImportLauncher.launch("*/*")
@@ -203,7 +185,7 @@ internal fun PortraitPlayer(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 PortraitTrackInfoSectionHost(
-                    onOpenOnlineSearch = onOpenOnlineSearch,
+                    onOpenSearch = onOpenSearch,
                     onOpenArtistPlaylist = onOpenArtistPlaylist,
                 )
                 // 艺术家与音频格式条间距
@@ -212,10 +194,7 @@ internal fun PortraitPlayer(
                 Box(
                     modifier = Modifier.fillMaxWidth(0.85f),
                 ) {
-                    ProgressSectionHost(
-                        contentColor = Color.White,
-                        onRequestLosslessUpgrade = { showLosslessUpgrade = true },
-                    )
+                    ProgressSectionHost(contentColor = Color.White)
                 }
                 // 进度条与控制栏间距
                 Spacer(Modifier.height(8.dp))
@@ -262,27 +241,6 @@ internal fun PortraitPlayer(
             onDismiss = { libraryAnalysis.dismiss() },
         )
 
-        // 音频信息条点击触发的无损升级确认对话框
-        LosslessUpgradeDialogHost(
-            visible = showLosslessUpgrade,
-            onDismiss = { showLosslessUpgrade = false },
-        )
-
-        LyricsRefreshDialog(
-            visible = lyricsRefreshState.visible && lyricsRefreshState.currentTrackId != null,
-            searching = lyricsRefreshState.isSearching,
-            candidates = lyricsRefreshState.candidates,
-            features = lyricsRefreshState.features,
-            source = lyricsRefreshState.source,
-            selectedId = lyricsRefreshState.selectedCandidateId,
-            error = lyricsRefreshState.error,
-            onCandidateSelected = onLyricsRefreshCandidateSelected,
-            onSourceSelected = onLyricsRefreshSourceSelected,
-            onRefresh = onLyricsRefreshRefresh,
-            onConfirm = onLyricsRefreshConfirm,
-            onCancel = onLyricsRefreshCancel,
-        )
-
         if (uiState.lyricsImportFailed) {
             MusicErrorBanner(
                 message = stringResource(R.string.music_panel_local_lyrics_failed),
@@ -295,13 +253,12 @@ internal fun PortraitPlayer(
     }
 }
 
-// 歌词长按菜单：四项平铺
+// 歌词长按菜单：三项平铺
 @Composable
 private fun LyricsContextMenu(
     visible: Boolean,
     onViewSpectrum: () -> Unit,
     onEditMetadata: () -> Unit,
-    onOnlineSearch: () -> Unit,
     onLocalImport: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -331,10 +288,6 @@ private fun LyricsContextMenu(
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    LyricsMenuItem(
-                        text = stringResource(R.string.music_panel_search_title),
-                        onClick = onOnlineSearch,
-                    )
                     LyricsMenuItem(
                         text = stringResource(R.string.music_panel_local_lyrics),
                         onClick = onLocalImport,

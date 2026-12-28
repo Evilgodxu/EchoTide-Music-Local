@@ -43,7 +43,6 @@ import com.yichao.evilgodxu.core.data.settings.LyricLayoutDefaults
 import com.yichao.evilgodxu.core.data.settings.landscapeLyricLayoutFlow
 import com.yichao.evilgodxu.core.ui.LocalIsTopLayer
 import com.yichao.evilgodxu.core.ui.PlayModeSelectionScrim
-import com.yichao.evilgodxu.feature.home.component.dialog.LosslessUpgradeDialogHost
 import com.yichao.evilgodxu.feature.home.component.lyrics.LyricsPanelHost
 import com.yichao.evilgodxu.feature.home.component.player.CoverCarouselOverlay
 import com.yichao.evilgodxu.feature.home.component.player.HomeBlendedCover
@@ -86,7 +85,6 @@ internal fun LandscapePlayer(
     // 歌词快速滑动切歌出口，true 为下一曲
     onVerticalFling: ((next: Boolean) -> Unit)? = null,
 ) {
-    var showLosslessUpgrade by remember { mutableStateOf(false) }
     // 播放键横向滑动调音量，浮层贴左侧竖向显示
     val volumeSwipe = rememberVolumeSwipeState()
     // 点击层与封面的窗口坐标，判定是否命中
@@ -174,7 +172,6 @@ internal fun LandscapePlayer(
             ) {
                 TrackFormatInfoSectionHost(
                     contentColor = Color.White,
-                    onRequestLosslessUpgrade = { showLosslessUpgrade = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 6.dp),
@@ -206,12 +203,6 @@ internal fun LandscapePlayer(
             onDismiss = { onPlaylistVisibilityChange(false) },
             onViewSpectrum = onOpenSpectrum,
             onEditMetadata = onOpenMetadata,
-        )
-
-        // 音频信息条点击触发的无损升级确认对话框
-        LosslessUpgradeDialogHost(
-            visible = showLosslessUpgrade,
-            onDismiss = { showLosslessUpgrade = false },
         )
 
         // 3D 轮播全屏淡入 + 轻微缩放

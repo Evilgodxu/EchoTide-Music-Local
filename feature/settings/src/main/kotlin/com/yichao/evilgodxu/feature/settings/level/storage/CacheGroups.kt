@@ -591,18 +591,15 @@ private val StorageCategory.labelRes: Int
         StorageCategory.UPDATE_PACKAGE -> R.string.cache_category_update
         StorageCategory.PROFILE_INSTALL -> R.string.cache_category_profile
         StorageCategory.RECENT_PLAYED -> R.string.cache_category_recent_played
-        StorageCategory.SEARCH_HISTORY -> R.string.cache_category_search_history
         StorageCategory.PLAY_QUEUE -> R.string.cache_category_playlist_cache
         StorageCategory.BOOT_MIRROR -> R.string.cache_category_boot_mirror
-                StorageCategory.PLAYLIST -> R.string.cache_category_playlist
+        StorageCategory.PLAYLIST -> R.string.cache_category_playlist
         StorageCategory.FAVORITE_ORDER -> R.string.cache_category_favorite_order
         StorageCategory.ARTIST_ORDER -> R.string.cache_category_artist_order
         StorageCategory.ALBUM_ORDER -> R.string.cache_category_album_order
-        StorageCategory.PROXY_SOURCE -> R.string.cache_category_proxy_source
         StorageCategory.SETTINGS -> R.string.cache_category_settings
         StorageCategory.MINI_PLAYER_LAYOUT -> R.string.cache_category_mini_player_layout
         StorageCategory.UPDATE_INFO -> R.string.cache_category_update_info
-        StorageCategory.UI_PLUGIN -> R.string.cache_category_ui_plugin
         StorageCategory.RESIDUE_CACHE -> R.string.cache_category_residue_cache
         StorageCategory.RESIDUE_PRIVATE -> R.string.cache_category_residue_private
         StorageCategory.RESIDUE_EXTERNAL -> R.string.cache_category_residue_external

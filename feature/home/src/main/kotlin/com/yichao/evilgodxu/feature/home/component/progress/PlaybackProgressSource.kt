@@ -1,6 +1,5 @@
 package com.yichao.evilgodxu.feature.home.component.progress
 
-import com.yichao.evilgodxu.core.audio.analysis.isLosslessFormat
 import com.yichao.evilgodxu.core.data.playback.state.MusicPlaybackState
 import com.yichao.evilgodxu.core.data.playback.state.seekToAndPlay
 import com.yichao.evilgodxu.core.ui.observeSnapshot
@@ -23,10 +22,6 @@ internal class PlaybackProgressSource(
             seekableDurationMs = playbackState.duration,
             format = format,
             outputDevice = playbackState.outputDevice,
-            // 低于无损且当前曲目可升级
-            canUpgradeLossless = format != null &&
-                !isLosslessFormat(format) &&
-                playbackState.currentTrack?.isUpgradableToLossless() == true,
         )
     }
 

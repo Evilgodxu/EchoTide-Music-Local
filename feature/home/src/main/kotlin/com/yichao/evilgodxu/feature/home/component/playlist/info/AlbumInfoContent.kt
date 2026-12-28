@@ -8,12 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,34 +23,17 @@ import androidx.compose.ui.unit.sp
 import com.yichao.evilgodxu.core.common.formatSampleRateKHz
 import com.yichao.evilgodxu.core.common.formatTime
 import com.yichao.evilgodxu.core.data.metadata.TagField
-import com.yichao.evilgodxu.core.model.MusicSearchSource
-import com.yichao.evilgodxu.core.permission.ensureTrackFileWritable
-import com.yichao.evilgodxu.core.permission.rememberAllFilesAccessRequest
-import com.yichao.evilgodxu.core.ui.AppIcons
-import com.yichao.evilgodxu.core.ui.FillModeDialog
-import com.yichao.evilgodxu.core.ui.MetadataFillDialog
 import com.yichao.evilgodxu.core.ui.R as UiR
 import com.yichao.evilgodxu.feature.home.R
-import com.yichao.evilgodxu.feature.home.rememberOnlinePlatformOptions
 
 /**
  * 专辑页「信息」栏：展示调用方指定的那首曲目，与头图同源。
- * 只渲染快照；读取标签与补全写入都在 ViewModel 侧完成
+ * 只渲染快照；读取标签都在 ViewModel 侧完成
  */
 @Composable
 internal fun AlbumInfoContent(
     uiState: AlbumInfoUiState,
-    onOpenFill: () -> Unit,
-    onFillSourceSelected: (MusicSearchSource) -> Unit,
-    onFillReload: () -> Unit,
-    onFillCandidateSelected: (Long) -> Unit,
-    onFillConfirm: () -> Unit,
-    onFillCancel: () -> Unit,
-    onFillOverwriteChange: (Boolean) -> Unit,
-    onFillApply: () -> Unit,
-    onFillModeDismiss: () -> Unit,
 ) {
-    val requestAllFilesAccess = rememberAllFilesAccessRequest()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -62,29 +41,15 @@ internal fun AlbumInfoContent(
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
+        Text(
+            text = uiState.info?.fields?.get(TagField.TITLE) ?: uiState.fallbackTitle,
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = uiState.info?.fields?.get(TagField.TITLE) ?: uiState.fallbackTitle,
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            FillActionButton(
-                loading = uiState.fillApplying,
-                enabled = uiState.info != null && !uiState.fillApplying,
-                // 写文件需权限，无权限先申请；信息未就绪不补全
-                onClick = {
-                    if (uiState.info != null && ensureTrackFileWritable(requestAllFilesAccess)) onOpenFill()
-                },
-            )
-        }
+        )
         Spacer(modifier = Modifier.height(6.dp))
         val loaded = uiState.info ?: return@Column
         val format = loaded.format
@@ -112,56 +77,6 @@ internal fun AlbumInfoContent(
             AlbumInfoRow(stringResource(R.string.playlist_album_info_codec), it)
         }
         AlbumInfoPathRow(loaded.path)
-    }
-    MetadataFillDialog(
-            platformOptions = rememberOnlinePlatformOptions(),
-        visible = uiState.fillVisible,
-        searching = uiState.fillSearching,
-        candidates = uiState.fillCandidates,
-        source = uiState.fillSource,
-        selectedId = uiState.fillSelectedId,
-        onSourceSelected = onFillSourceSelected,
-        onReload = onFillReload,
-        onCandidateSelected = { candidate -> onFillCandidateSelected(candidate.id) },
-        onConfirm = onFillConfirm,
-        onCancel = onFillCancel,
-    )
-    FillModeDialog(
-        visible = uiState.fillModeVisible,
-        overwrite = uiState.fillOverwrite,
-        applying = uiState.fillApplying,
-        onOverwriteChange = onFillOverwriteChange,
-        onDismiss = onFillModeDismiss,
-        onConfirm = onFillApply,
-    )
-}
-
-// 补全按钮；联网与写盘时换进度圈并禁用
-@Composable
-private fun FillActionButton(
-    loading: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.size(32.dp),
-    ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = Color.White,
-            )
-        } else {
-            Icon(
-                imageVector = AppIcons.CloudSync,
-                contentDescription = stringResource(UiR.string.metadata_fill_action),
-                tint = Color.White.copy(alpha = if (enabled) 1f else 0.4f),
-                modifier = Modifier.size(20.dp),
-            )
-        }
     }
 }
 

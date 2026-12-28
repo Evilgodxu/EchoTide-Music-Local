@@ -5,7 +5,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import com.yichao.evilgodxu.core.data.metadata.MusicMetadataCache
 import com.yichao.evilgodxu.core.data.persistence.StoragePaths
-import com.yichao.evilgodxu.core.data.playback.search.clearSearchHistory
 import java.io.File
 
 /** 缓存台账：统计各类产出占用与明细，并按分类回收 */
@@ -35,12 +34,6 @@ object CacheInventory {
     /** 清理单个可清理分类，返回释放字节数；阻塞 IO，须在 IO 线程调用 */
     suspend fun clear(context: Context, category: StorageCategory): Long {
         if (!category.clearable) return 0L
-        // 搜索历史在内存里有副本，走存储接口重置，由数据流同步内存
-        if (category == StorageCategory.SEARCH_HISTORY) {
-            val size = measureAll(filesOf(context, category)).second
-            clearSearchHistory(context)
-            return size
-        }
         // 先经 MediaStore 删条目，避免留下无文件的幽灵行
         when (category) {
             StorageCategory.AUDIO -> deleteDownloadsUnder(context, downloadsSubDir(StoragePaths.AUDIO_DIR_NAME))

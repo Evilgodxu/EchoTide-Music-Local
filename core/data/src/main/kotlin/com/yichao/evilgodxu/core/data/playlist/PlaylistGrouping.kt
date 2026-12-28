@@ -1,6 +1,6 @@
 package com.yichao.evilgodxu.core.data.playlist
 
-import com.yichao.evilgodxu.core.data.api.stableIdFromString
+import com.yichao.evilgodxu.core.data.library.stableIdFromString
 import com.yichao.evilgodxu.core.data.metadata.parseTrackArtists
 import com.yichao.evilgodxu.core.model.MusicTrack
 import com.yichao.evilgodxu.core.model.Playlist

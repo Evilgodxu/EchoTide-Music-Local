@@ -16,13 +16,10 @@ data class StoredTrack(
     val duration: Long,
     val albumId: Long,
     val albumName: String = "",
-    val neteaseId: Long = 0L,
-    val neteaseCoverUrl: String = "",
     val lyricCachePath: String = "",
     val isFavorite: Boolean = false,
     val lyricOffsetMs: Long = 0L,
     val lyricFailed: Boolean = false,
-    val isOnlinePlay: Boolean = false,
     val fileModifiedMs: Long = 0L,
 )
 
@@ -35,13 +32,10 @@ fun MusicTrack.toStoredTrack(): StoredTrack = StoredTrack(
     duration = duration,
     albumId = albumId,
     albumName = albumName,
-    neteaseId = neteaseId,
-    neteaseCoverUrl = neteaseCoverUrl,
     lyricCachePath = lyricCachePath,
     isFavorite = isFavorite,
     lyricOffsetMs = lyricOffsetMs,
     lyricFailed = lyricFailed,
-    isOnlinePlay = isOnlinePlay,
     fileModifiedMs = fileModifiedMs,
 )
 
@@ -54,10 +48,7 @@ fun StoredTrack.toMusicTrack(context: Context): MusicTrack = MusicTrack(
     duration = duration,
     albumId = albumId,
     albumName = albumName,
-    neteaseId = neteaseId,
-    neteaseCoverUrl = neteaseCoverUrl,
     isFavorite = isFavorite,
-    isOnlinePlay = isOnlinePlay,
     // 歌词延迟到显示时按需读取，冷启动不逐首解析
     lyricCachePath = lyricCachePath.takeIf { MusicMetadataCache.isValid(context, it) }.orEmpty(),
     lyricLines = emptyList(),

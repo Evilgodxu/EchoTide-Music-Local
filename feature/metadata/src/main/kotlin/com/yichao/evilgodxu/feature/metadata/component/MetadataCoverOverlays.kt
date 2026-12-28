@@ -1,6 +1,5 @@
 package com.yichao.evilgodxu.feature.metadata.component
 
-import com.yichao.evilgodxu.feature.metadata.rememberOnlinePlatformOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,24 +19,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yichao.evilgodxu.core.model.MusicSearchSource
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
-import com.yichao.evilgodxu.core.ui.CoverRefreshDialog
 import com.yichao.evilgodxu.core.ui.DialogCard
 import com.yichao.evilgodxu.feature.metadata.MetadataUiState
 import com.yichao.evilgodxu.feature.metadata.R
 
-/** 封面浮层：同专辑选择与在线刷新候选 */
+/** 封面浮层：同专辑选择 */
 @Composable
 internal fun MetadataCoverOverlays(
     uiState: MetadataUiState,
     onSameAlbumDismiss: () -> Unit,
     onSameAlbumSelected: (ByteArray) -> Unit,
-    onCoverRefreshSourceSelected: (MusicSearchSource) -> Unit,
-    onCoverRefreshReload: () -> Unit,
-    onCoverRefreshCandidateSelected: (NeteaseSongSearchResult) -> Unit,
-    onCoverRefreshConfirm: () -> Unit,
-    onCoverRefreshCancel: () -> Unit,
 ) {
     SameAlbumCoverPicker(
         visible = uiState.sameAlbumVisible,
@@ -45,21 +36,6 @@ internal fun MetadataCoverOverlays(
         covers = uiState.sameAlbumCovers,
         onDismiss = onSameAlbumDismiss,
         onSelected = onSameAlbumSelected,
-    )
-    CoverRefreshDialog(
-            platformOptions = rememberOnlinePlatformOptions(),
-        visible = uiState.coverRefreshVisible,
-        track = uiState.targetTrack,
-        searching = uiState.isCoverSearching || uiState.coverRefreshSaving,
-        candidates = uiState.coverCandidates,
-        source = uiState.coverRefreshSource,
-        selectedId = uiState.coverRefreshSelectedId,
-        saving = uiState.coverRefreshSaving,
-        onCandidateSelected = onCoverRefreshCandidateSelected,
-        onSourceSelected = onCoverRefreshSourceSelected,
-        onRefresh = onCoverRefreshReload,
-        onConfirm = onCoverRefreshConfirm,
-        onCancel = onCoverRefreshCancel,
     )
 }
 

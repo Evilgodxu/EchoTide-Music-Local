@@ -18,8 +18,4 @@ internal data class ProgressUiState(
     // 归属当前曲目与音源的源格式，不符时为 null
     val format: AudioSignalPathFormat? = null,
     val outputDevice: AudioOutputDevice = AudioOutputDevice.Speaker,
-    // 曲目弱于无损且可升级，点击格式条时据此请求升级
-    val canUpgradeLossless: Boolean = false,
-    // 一次性请求：已点击可升级的格式条，等待上层打开无损升级对话框
-    val losslessUpgradeRequested: Boolean = false,
 )

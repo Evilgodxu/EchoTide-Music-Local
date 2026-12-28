@@ -6,15 +6,15 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.core.net.toUri
-import com.yichao.evilgodxu.core.data.download.cacheOpenedAudioToDownloads
-import com.yichao.evilgodxu.core.data.download.registerCachedFileAsLocal
-import com.yichao.evilgodxu.core.data.download.resolveAudioExtension
+import com.yichao.evilgodxu.core.data.library.cacheOpenedAudioToDownloads
+import com.yichao.evilgodxu.core.data.library.registerCachedFileAsLocal
+import com.yichao.evilgodxu.core.data.library.resolveAudioExtension
 import com.yichao.evilgodxu.core.data.library.MusicScanner
 import com.yichao.evilgodxu.core.data.library.PlaylistRefresher
 import com.yichao.evilgodxu.core.data.library.normalizedAudioUri
 import com.yichao.evilgodxu.core.data.library.resolveLocalPath
 import com.yichao.evilgodxu.core.data.metadata.MetadataEnricher
-import com.yichao.evilgodxu.core.data.panel.normalizeTitle
+import com.yichao.evilgodxu.core.data.library.normalizeTitle
 import com.yichao.evilgodxu.core.model.MusicTrack
 import com.yichao.evilgodxu.core.model.TrackSwitchKind
 import kotlinx.coroutines.CoroutineScope
@@ -252,7 +252,6 @@ fun musicTrackMatchesSource(
     artist: String,
     extension: String,
 ): Boolean {
-    if (track.isOnlinePlay) return false
     val source = track.path.ifBlank { track.audioUri }
     return normalizeTitle(track.title) == normalizeTitle(title) &&
         normalizeTitle(track.artist) == normalizeTitle(artist) &&

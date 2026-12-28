@@ -137,21 +137,6 @@ class PlaylistRemovalController(private val state: MusicPlaybackState) {
         }
     }
 
-    // 清理未播在线曲，保留已缓存与缓存中
-    fun cleanupIdleOnlineTracks() {
-        // 以引擎实际当前项为准
-        val activeId = state.nativeEngine?.currentMediaId?.toLongOrNull() ?: state.currentTrack?.id
-        val kept = state.playlist.filter { track ->
-            track.id == activeId || track.id in state.cacheInProgressIds || !isOnlineStreaming(track)
-        }
-        if (kept.size == state.playlist.size) return
-        state.playlist = kept
-        state.currentIndex = kept.indexOfFirst { it.id == activeId }
-        state.persistPlaylist()
-        // 列表收缩后重新校正当前曲目
-        state.syncPlaybackState()
-    }
-
     private fun hasUriAccess(context: Context, audioUri: String): Boolean {
         val uri = audioUri.toUri()
         if (context.contentResolver.persistedUriPermissions.none {
@@ -165,13 +150,6 @@ class PlaylistRemovalController(private val state: MusicPlaybackState) {
         }
     }
 
-    // 在线流：无本地路径且为 http(s)
-    private fun isOnlineStreaming(track: MusicTrack): Boolean {
-        if (track.path.isNotBlank()) return false
-        val scheme = runCatching { track.audioUri.toUri().scheme }.getOrNull()
-        return scheme == "http" || scheme == "https"
-    }
-
     // 删除音频源，返回是否成功
     private fun deleteAudioSource(context: Context, track: MusicTrack): Boolean =
         deleteAudioSourceByRef(context, track.audioUri, track.path)
@@ -179,8 +157,6 @@ class PlaylistRemovalController(private val state: MusicPlaybackState) {
     // 先经 MediaStore 删，失败再直删
     private fun deleteAudioSourceByRef(context: Context, audioUri: String, path: String?): Boolean {
         val uri = audioUri.takeIf { it.isNotBlank() }?.toUri()
-        // 在线流无本地文件，直接视为成功
-        if (uri?.scheme == "http" || uri?.scheme == "https") return true
         val deletedViaResolver = uri != null &&
             runCatching { context.contentResolver.delete(uri, null, null) }.getOrDefault(0) > 0
         if (deletedViaResolver) return true

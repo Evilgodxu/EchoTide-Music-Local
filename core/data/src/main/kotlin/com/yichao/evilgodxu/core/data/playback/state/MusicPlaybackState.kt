@@ -24,10 +24,7 @@ import com.yichao.evilgodxu.core.data.playback.queue.PlaybackQueueItem
 import com.yichao.evilgodxu.core.data.playback.queue.PlaylistEditor
 import com.yichao.evilgodxu.core.data.playback.queue.PlaylistRemovalController
 import com.yichao.evilgodxu.core.data.playback.queue.PlaylistSortField
-import com.yichao.evilgodxu.core.data.playback.search.SearchHistoryStore
 import com.yichao.evilgodxu.core.data.playback.search.SearchPanelState
-import com.yichao.evilgodxu.core.data.playback.search.SearchSourceStore
-import com.yichao.evilgodxu.core.data.playback.search.clearSearchHistory
 import com.yichao.evilgodxu.core.data.playback.store.BootMirrorStore
 import com.yichao.evilgodxu.core.data.playback.store.PlaybackRestorer
 import com.yichao.evilgodxu.core.data.playback.store.PlaybackStateStore
@@ -37,12 +34,9 @@ import com.yichao.evilgodxu.core.data.playback.store.StartupStateLoader
 import com.yichao.evilgodxu.core.data.playlist.PlaylistSource
 import com.yichao.evilgodxu.core.data.playlist.PlaylistStore
 import com.yichao.evilgodxu.core.data.playlist.albumIdentity
-import com.yichao.evilgodxu.core.data.proxy.ProxySourceStore
 import com.yichao.evilgodxu.core.model.AudioOutputDevice
 import com.yichao.evilgodxu.core.model.LyricLine
-import com.yichao.evilgodxu.core.model.MusicSearchSource
 import com.yichao.evilgodxu.core.model.MusicTrack
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
 import com.yichao.evilgodxu.core.model.PlayMode
 import com.yichao.evilgodxu.core.model.RecentCover
 import com.yichao.evilgodxu.core.model.TrackSwitchKind
@@ -67,7 +61,6 @@ class MusicPlaybackState(
     private val persistenceScope: CoroutineScope,
     val metadataEnricher: MetadataEnricher,
     val playlistStore: PlaylistStore,
-    val proxySourceStore: ProxySourceStore,
     val playlistRefresher: PlaylistRefresher,
     /** 播放服务启停由应用注入，避免 playback 直接引用 service 包 */
     val serviceLauncher: PlaybackServiceLauncher,
@@ -217,68 +210,16 @@ class MusicPlaybackState(
 
     var returnToPlayerRequested by searchPanel::returnToPlayerRequested
     var searchQuery by searchPanel::searchQuery
-    var searchSource by searchPanel::searchSource
-    var searchResults by searchPanel::searchResults
-    val searchHistory: List<String> get() = searchHistoryStore.entries
-    var isSearching by searchPanel::isSearching
-    var searchJob by searchPanel::searchJob
-    var searchPage by searchPanel::searchPage
-    var isLoadingMore by searchPanel::isLoadingMore
-    var hasMoreSearchResults by searchPanel::hasMoreSearchResults
-    var searchPending by searchPanel::searchPending
-    var searchPendingFull by searchPanel::searchPendingFull
-    var searchLoadJob by searchPanel::searchLoadJob
     var showSearchResults by searchPanel::showSearchResults
-    var pendingSearchResults by searchPanel::pendingSearchResults
-    var closeSearchResultsOnReady by searchPanel::closeSearchResultsOnReady
-    var qualityPickTrack by searchPanel::qualityPickTrack
-    var qualityBusy by searchPanel::qualityBusy
-    var qualityError by searchPanel::qualityError
-    var pendingQualityPlayTrackId by searchPanel::pendingQualityPlayTrackId
-    var losslessUpgradeBusy by searchPanel::losslessUpgradeBusy
-    var losslessUpgradeError by searchPanel::losslessUpgradeError
-    var losslessUpgradeCandidates by searchPanel::losslessUpgradeCandidates
-    var isLosslessUpgradeSearching by searchPanel::isLosslessUpgradeSearching
-    var losslessUpgradeSource by searchPanel::losslessUpgradeSource
-    var coverCandidates by searchPanel::coverCandidates
-    var isCoverSearching by searchPanel::isCoverSearching
     var localCoverCandidates by searchPanel::localCoverCandidates
-    var lyricsCandidates by searchPanel::lyricsCandidates
-    var lyricsCandidateFeatures by searchPanel::lyricsCandidateFeatures
-    var lyricsCandidateProbeToken by searchPanel::lyricsCandidateProbeToken
-    var isLyricsSearching by searchPanel::isLyricsSearching
-    var isLyricsRefreshing by searchPanel::isLyricsRefreshing
-    var lyricsRefreshError by searchPanel::lyricsRefreshError
-    var lyricsRefreshSource by searchPanel::lyricsRefreshSource
-    var coverRefreshSource by searchPanel::coverRefreshSource
-    var metadataFillCandidates by searchPanel::metadataFillCandidates
-    var isMetadataFillSearching by searchPanel::isMetadataFillSearching
-    var metadataFillSource by searchPanel::metadataFillSource
 
     suspend fun removeUnavailableExternalTracks(context: Context) {
         playlistRemoval.removeUnavailableExternalTracks(context)
     }
 
-    // 缓存下载中的曲目，切歌清理时保留
-    val cacheInProgressIds: MutableSet<Long> =
-        java.util.Collections.synchronizedSet(mutableSetOf())
-
-    // 在线缓存入库会把当前曲目迁到新的本地条目，引擎时间线仍持旧 mediaId，
-    // 留旧→新映射供增益参数读取时仍能定位到已写标签的本地文件
-    private val migratedTrackIds = java.util.concurrent.ConcurrentHashMap<Long, Long>()
-
-    /** 记下在线缓存完成后当前曲目由旧 id 迁到本地条目 id */
-    fun rememberMigratedTrack(oldId: Long, newId: Long) {
-        if (oldId != newId) migratedTrackIds[oldId] = newId
-    }
-
-    /** 按引擎 mediaId 找曲目；缓存迁移后的旧 id 经映射落到本地条目 */
+    /** 按引擎 mediaId 找曲目 */
     fun trackForMediaId(mediaId: String): MusicTrack? {
         val id = mediaId.toLongOrNull() ?: return null
-        migratedTrackIds[id]?.let { migratedId ->
-            playlist.firstOrNull { it.id == migratedId }?.let { return it }
-            currentTrack?.takeIf { it.id == migratedId }?.let { return it }
-        }
         return playlist.firstOrNull { it.id == id } ?: currentTrack?.takeIf { it.id == id }
     }
 
@@ -354,24 +295,13 @@ class MusicPlaybackState(
         context = appContext,
         scope = persistenceScope,
     )
-    val searchHistoryStore = SearchHistoryStore(
-        context = appContext,
-        scope = persistenceScope,
-    )
-    // 写协程在主线程，待写值只由界面改，无需加锁
-    val searchSourceStore = SearchSourceStore(
-        scope = { playbackScope },
-        context = { appContext },
-    )
     private val playlistPersistence = PlaylistPersistence(
         context = appContext,
         scope = persistenceScope,
     )
     val startupStateLoader = StartupStateLoader(
-        searchHistoryStore = searchHistoryStore,
         recentPlayedStore = recentPlayedStore,
         playlistPersistence = playlistPersistence,
-        proxySourceStore = proxySourceStore,
     )
     // 冷启动恢复由 PlaybackRestorer 编排
     private val restorer by lazy { PlaybackRestorer(this) }
@@ -440,9 +370,6 @@ class MusicPlaybackState(
     // 回卷检测与进度持久化由进度跟踪器持有
 
     val recentPlayedIds: List<Long> get() = recentPlayedStore.ids
-
-    /** 搜索历史变化流，供观察方订阅 */
-    val searchHistoryState: StateFlow<List<String>> get() = searchHistoryStore.state
 
     // 默认队列过滤来源，null 为不过滤
     private val queueFilterValue = observed<PlaylistSource?>(null)
@@ -631,18 +558,6 @@ class MusicPlaybackState(
                 sortDescending = playlistSortDescending,
             )
         )
-    }
-
-    fun addSearchHistory(query: String) {
-        searchHistoryStore.add(query)
-    }
-
-    fun removeSearchHistory(query: String) {
-        searchHistoryStore.remove(query)
-    }
-
-    fun clearSearchHistory() {
-        searchHistoryStore.clear()
     }
 
     var pendingSavedUri: String? = null
@@ -968,31 +883,8 @@ class MusicPlaybackState(
     fun setSearchResultsVisible(visible: Boolean) { showSearchResults = visible }
     @JvmName("updateSearchQuery")
     fun setSearchQuery(query: String) { searchQuery = query }
-    @JvmName("updateSearchSource")
-    fun setSearchSource(source: MusicSearchSource) {
-        if (searchSource == source) return
-        searchSource = source
-        // 选择跨进程留存
-        searchSourceStore.persist(source)
-    }
     @JvmName("updateLocalCoverCandidates")
     fun setLocalCoverCandidates(candidates: List<RecentCover>) { localCoverCandidates = candidates }
-    @JvmName("updateCoverCandidates")
-    fun setCoverCandidates(candidates: List<NeteaseSongSearchResult>) { coverCandidates = candidates }
-    @JvmName("updateLyricsCandidates")
-    fun setLyricsCandidates(candidates: List<NeteaseSongSearchResult>) {
-        lyricsCandidates = candidates
-        if (candidates.isEmpty()) {
-            lyricsCandidateFeatures = emptyMap()
-            lyricsCandidateProbeToken++
-        }
-    }
-    @JvmName("updateLyricsRefreshError")
-    fun setLyricsRefreshError(error: String?) { lyricsRefreshError = error }
-    @JvmName("updateLyricsRefreshSource")
-    fun setLyricsRefreshSource(source: MusicSearchSource) { lyricsRefreshSource = source }
-    @JvmName("updateCoverRefreshSource")
-    fun setCoverRefreshSource(source: MusicSearchSource) { coverRefreshSource = source }
     @JvmName("updateErrorMsg")
     fun setErrorMsg(message: String?) { errorMsg = message }
     @JvmName("updateTimerMinutes")

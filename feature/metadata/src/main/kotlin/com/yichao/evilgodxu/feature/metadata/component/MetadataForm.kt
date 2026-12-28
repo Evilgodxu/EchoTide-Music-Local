@@ -1,7 +1,6 @@
 package com.yichao.evilgodxu.feature.metadata.component
 
 import androidx.core.net.toUri
-import com.yichao.evilgodxu.feature.metadata.rememberOnlinePlatformOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -42,15 +41,11 @@ import com.yichao.evilgodxu.core.common.copyToClipboard
 import com.yichao.evilgodxu.core.data.metadata.MusicMetadataCache
 import com.yichao.evilgodxu.core.data.metadata.TagField
 import com.yichao.evilgodxu.core.data.metadata.loadRecentCovers
-import com.yichao.evilgodxu.core.model.MusicSearchSource
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
 import com.yichao.evilgodxu.core.model.RecentCover
 import com.yichao.evilgodxu.core.ui.AppIcons
-import com.yichao.evilgodxu.core.ui.FillModeDialog
 import com.yichao.evilgodxu.core.ui.LIST_EDGE_FADE_BOTTOM_PADDING_DP
 import com.yichao.evilgodxu.core.ui.LIST_EDGE_FADE_TOP_DP
 import com.yichao.evilgodxu.core.ui.LocalCoverDialog
-import com.yichao.evilgodxu.core.ui.MetadataFillDialog
 import com.yichao.evilgodxu.core.ui.R as UiR
 import com.yichao.evilgodxu.core.ui.verticalListEdgeFade
 import com.yichao.evilgodxu.feature.metadata.MetadataEditTarget
@@ -79,21 +74,6 @@ internal fun MetadataForm(
     onCoverExport: () -> Unit,
     onSameAlbumRequest: () -> Unit,
     onSameAlbumDismiss: () -> Unit,
-    onCoverRefreshOpen: () -> Unit,
-    onCoverRefreshSourceSelected: (MusicSearchSource) -> Unit,
-    onCoverRefreshReload: () -> Unit,
-    onCoverRefreshCandidateSelected: (NeteaseSongSearchResult) -> Unit,
-    onCoverRefreshConfirm: () -> Unit,
-    onCoverRefreshCancel: () -> Unit,
-    onFillOpen: () -> Unit,
-    onFillSourceSelected: (MusicSearchSource) -> Unit,
-    onFillReload: () -> Unit,
-    onFillCandidateSelected: (NeteaseSongSearchResult) -> Unit,
-    onFillOverwriteChange: (Boolean) -> Unit,
-    onFillConfirm: () -> Unit,
-    onFillApply: () -> Unit,
-    onFillModeDismiss: () -> Unit,
-    onFillCancel: () -> Unit,
     onReplayGainCompute: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -107,7 +87,7 @@ internal fun MetadataForm(
     var selectedLocalCover by remember { mutableStateOf<RecentCover?>(null) }
     var localCoverSaving by remember { mutableStateOf(false) }
     val formScrollState = rememberScrollState()
-    // 在线流不展示表单
+    // 非本地文件不展示表单
     if (!uiState.editable) {
         Column(
             modifier = modifier.fillMaxSize().padding(horizontal = 24.dp),
@@ -123,38 +103,11 @@ internal fun MetadataForm(
         }
         return
     }
-    // 封面浮层：同专辑与在线刷新
+    // 封面浮层：同专辑
     MetadataCoverOverlays(
         uiState = uiState,
         onSameAlbumDismiss = onSameAlbumDismiss,
         onSameAlbumSelected = onCoverSelected,
-        onCoverRefreshSourceSelected = onCoverRefreshSourceSelected,
-        onCoverRefreshReload = onCoverRefreshReload,
-        onCoverRefreshCandidateSelected = onCoverRefreshCandidateSelected,
-        onCoverRefreshConfirm = onCoverRefreshConfirm,
-        onCoverRefreshCancel = onCoverRefreshCancel,
-    )
-    // 在线补全：候选后二级选补全方式
-    MetadataFillDialog(
-            platformOptions = rememberOnlinePlatformOptions(),
-        visible = uiState.fillVisible,
-        searching = uiState.isMetadataFillSearching,
-        candidates = uiState.metadataFillCandidates,
-        source = uiState.metadataFillSource,
-        selectedId = uiState.fillSelectedId,
-        onSourceSelected = onFillSourceSelected,
-        onReload = onFillReload,
-        onCandidateSelected = onFillCandidateSelected,
-        onConfirm = onFillConfirm,
-        onCancel = onFillCancel,
-    )
-    FillModeDialog(
-        visible = uiState.fillModeVisible,
-        overwrite = uiState.fillOverwrite,
-        applying = uiState.fillApplying,
-        onOverwriteChange = onFillOverwriteChange,
-        onConfirm = onFillApply,
-        onDismiss = onFillModeDismiss,
     )
     // 复用播放面板的候选选择
     LocalCoverDialog(
@@ -224,23 +177,10 @@ internal fun MetadataForm(
             },
             onSaveCover = onCoverExport,
             onPickSameAlbum = onSameAlbumRequest,
-            onOnlineRefresh = onCoverRefreshOpen,
             onRemoveCover = onCoverRemoved,
         )
         MetadataFormHint(stringResource(R.string.metadata_edit_hint))
-        // 补全入口放在基本信息标题右侧
-        MetadataSection(
-            title = stringResource(R.string.metadata_section_basic),
-            action = {
-                MetadataSectionAction(
-                    icon = AppIcons.CloudSync,
-                    contentDescription = stringResource(UiR.string.metadata_fill_action),
-                    busy = uiState.fillApplying,
-                    enabled = !uiState.saving && !uiState.loading,
-                    onClick = onFillOpen,
-                )
-            },
-        ) {
+        MetadataSection(title = stringResource(R.string.metadata_section_basic)) {
             TagField.BASIC.forEach { FieldEntry(it, labels, uiState, onFieldChange, onEditStart, onEditEnd) }
         }
         MetadataSection(title = stringResource(R.string.metadata_section_track)) {

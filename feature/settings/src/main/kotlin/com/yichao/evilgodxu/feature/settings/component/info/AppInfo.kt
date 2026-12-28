@@ -199,4 +199,4 @@ internal fun AppInfo(
     }
 }
 
-private const val GITHUB_URL = "https://github.com/Evilgodxu/EchoTide-Music"
+private const val GITHUB_URL = "https://github.com/Evilgodxu/EchoTide-Music-Local"

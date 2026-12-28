@@ -4,23 +4,19 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yichao.evilgodxu.core.audio.analysis.REPLAY_GAIN_REFERENCE_LUFS
-import com.yichao.evilgodxu.core.data.api.parseReadingBlock
-import com.yichao.evilgodxu.core.data.api.readingEditorDraft
-import com.yichao.evilgodxu.core.data.api.reconcileReading
+import com.yichao.evilgodxu.core.data.lyrics.parseReadingBlock
+import com.yichao.evilgodxu.core.data.lyrics.readingEditorDraft
+import com.yichao.evilgodxu.core.data.lyrics.reconcileReading
 import com.yichao.evilgodxu.core.data.metadata.CoverUpdate
 import com.yichao.evilgodxu.core.data.metadata.MusicMetadataCache
 import com.yichao.evilgodxu.core.data.metadata.TagField
 import com.yichao.evilgodxu.core.data.metadata.TrackTagFields
-import com.yichao.evilgodxu.core.data.metadata.fillPlan
 import com.yichao.evilgodxu.core.data.metadata.formatReplayGainDb
 import com.yichao.evilgodxu.core.data.metadata.formatReplayGainPeak
 import com.yichao.evilgodxu.core.data.metadata.formatReplayGainReferenceLoudness
 import com.yichao.evilgodxu.core.data.playback.state.MusicPlaybackState
 import com.yichao.evilgodxu.core.model.LyricLine
-import com.yichao.evilgodxu.core.model.MusicSearchSource
 import com.yichao.evilgodxu.core.model.MusicTrack
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
-import com.yichao.evilgodxu.core.ui.R as UiR
 import com.yichao.evilgodxu.feature.metadata.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -54,11 +50,11 @@ internal class MetadataViewModel internal constructor(
         playbackState: MusicPlaybackState,
         trackId: Long,
     ) : this(
-        metadataSource = PlaybackMetadataSource(playbackState, context, trackId),
+        metadataSource = PlaybackMetadataSource(playbackState, trackId),
         environment = AndroidMetadataEnvironment(context),
     )
 
-    private val _uiState = MutableStateFlow(MetadataUiState().withPlayback(metadataSource.snapshot()))
+    private val _uiState = MutableStateFlow(MetadataUiState())
     val uiState: StateFlow<MetadataUiState> = _uiState.asStateFlow()
 
     // 待落盘改动与在写批次：由保存状态机维护
@@ -68,12 +64,6 @@ internal class MetadataViewModel internal constructor(
     private val writeMutex = Mutex()
 
     init {
-        // 播放侧候选与进度随时变化，并入页面状态，组件只读 uiState
-        viewModelScope.launch {
-            metadataSource.observe().collect { snapshot ->
-                _uiState.update { it.withPlayback(snapshot) }
-            }
-        }
         // 首次读取兜底：预览、测试单独构造时也有状态
         reload()
     }
@@ -82,7 +72,7 @@ internal class MetadataViewModel internal constructor(
     fun reload() {
         val target = findTrack()
         if (target == null || !target.isLocalAudioSource) {
-            // 在线流无本地文件，表单不可编辑
+            // 非本地文件，表单不可编辑
             _uiState.update { it.copy(loading = false, editable = false) }
             return
         }
@@ -99,15 +89,7 @@ internal class MetadataViewModel internal constructor(
                 sameAlbumVisible = false,
                 sameAlbumLoading = false,
                 sameAlbumCovers = emptyList(),
-                coverRefreshVisible = false,
-                coverRefreshSelectedId = null,
-                coverRefreshSaving = false,
                 exportingCover = false,
-                fillVisible = false,
-                fillSelectedId = null,
-                fillModeVisible = false,
-                fillApplying = false,
-                fillOverwrite = false,
                 replayGainComputing = false,
                 replayGainCalculated = false,
             )
@@ -414,75 +396,6 @@ internal class MetadataViewModel internal constructor(
         return covers
     }
 
-    // 在线刷新封面
-
-    fun onCoverRefreshOpen() {
-        val target = findTrack() ?: return
-        _uiState.update { it.copy(coverRefreshVisible = true, coverRefreshSelectedId = null, message = null) }
-        viewModelScope.launch {
-            metadataSource.searchCoverCandidates(target, metadataSource.snapshot().coverRefreshSource)
-        }
-    }
-
-    fun onCoverRefreshSourceSelected(source: MusicSearchSource) {
-        val target = findTrack() ?: return
-        if (source == metadataSource.snapshot().coverRefreshSource) return
-        metadataSource.setCoverRefreshSource(source)
-        _uiState.update { it.copy(coverRefreshSelectedId = null) }
-        viewModelScope.launch { metadataSource.searchCoverCandidates(target, source) }
-    }
-
-    fun onCoverRefreshReload() {
-        val target = findTrack() ?: return
-        _uiState.update { it.copy(coverRefreshSelectedId = null) }
-        viewModelScope.launch {
-            metadataSource.searchCoverCandidates(target, metadataSource.snapshot().coverRefreshSource)
-        }
-    }
-
-    fun onCoverRefreshCandidateSelected(candidate: NeteaseSongSearchResult) {
-        _uiState.update { it.copy(coverRefreshSelectedId = candidate.id) }
-    }
-
-    /** 确认在线刷新：写入候选封面并回填；同时作废本地待写封面 */
-    fun onCoverRefreshConfirm() {
-        val state = _uiState.value
-        if (state.coverRefreshSaving) return
-        val candidate = metadataSource.snapshot().coverCandidates.firstOrNull { it.id == state.coverRefreshSelectedId } ?: return
-        val target = findTrack() ?: return
-        _uiState.update { it.copy(coverRefreshSaving = true) }
-        viewModelScope.launch {
-            val success = metadataSource.applyCoverCandidate(target, candidate)
-            if (success) {
-                saveState.clearPendingCover()
-                val cover = environment.readCover(target)
-                _uiState.update {
-                    it.copy(
-                        coverRefreshSaving = false,
-                        coverRefreshVisible = false,
-                        coverRefreshSelectedId = null,
-                        coverBytes = cover,
-                        messageIsError = false,
-                        message = message(R.string.metadata_cover_refresh_done),
-                    )
-                }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        coverRefreshSaving = false,
-                        messageIsError = true,
-                        message = message(R.string.metadata_cover_refresh_failed),
-                    )
-                }
-            }
-        }
-    }
-
-    fun onCoverRefreshCancel() {
-        _uiState.update { it.copy(coverRefreshVisible = false, coverRefreshSelectedId = null) }
-        metadataSource.setCoverCandidates(emptyList())
-    }
-
     // 音量增益自算
 
     /** 整曲解码算单曲增益、峰值与参考响度；专辑增益不参与。可重复点击重算 */
@@ -518,92 +431,6 @@ internal class MetadataViewModel internal constructor(
                 )
             }
         }
-    }
-
-    // 在线补全
-
-    fun onFillOpen() {
-        val target = findTrack() ?: return
-        _uiState.update { it.copy(fillVisible = true, fillSelectedId = null, message = null) }
-        viewModelScope.launch {
-            metadataSource.searchMetadataCandidates(target, metadataSource.snapshot().metadataFillSource)
-        }
-    }
-
-    fun onFillSourceSelected(source: MusicSearchSource) {
-        if (source == metadataSource.snapshot().metadataFillSource) return
-        val target = findTrack() ?: return
-        metadataSource.setMetadataFillSource(source)
-        _uiState.update { it.copy(fillSelectedId = null) }
-        viewModelScope.launch { metadataSource.searchMetadataCandidates(target, source) }
-    }
-
-    fun onFillReload() {
-        val target = findTrack() ?: return
-        _uiState.update { it.copy(fillSelectedId = null) }
-        viewModelScope.launch {
-            metadataSource.searchMetadataCandidates(target, metadataSource.snapshot().metadataFillSource)
-        }
-    }
-
-    fun onFillCandidateSelected(candidate: NeteaseSongSearchResult) {
-        _uiState.update { it.copy(fillSelectedId = candidate.id) }
-    }
-
-    fun onFillOverwriteChange(overwrite: Boolean) {
-        _uiState.update { it.copy(fillOverwrite = overwrite) }
-    }
-
-    // 确认候选后进入补全方式对话框，取消可回到候选
-    fun onFillConfirm() {
-        if (_uiState.value.fillSelectedId == null) return
-        _uiState.update { it.copy(fillVisible = false, fillModeVisible = true) }
-    }
-
-    fun onFillModeDismiss() {
-        _uiState.update { it.copy(fillModeVisible = false, fillVisible = true) }
-    }
-
-    /** 填入表单，复用 onFieldChange 落盘 */
-    fun onFillApply() {
-        val state = _uiState.value
-        if (state.fillApplying) return
-        val candidate = metadataSource.snapshot().metadataFillCandidates.firstOrNull { it.id == state.fillSelectedId } ?: return
-        _uiState.update { it.copy(fillApplying = true) }
-        viewModelScope.launch {
-            // 音轨号等只在详情接口，落地前补一次
-            val detailed = environment.enrichCandidate(candidate)
-            val plan = fillPlan(state.fields, detailed, state.fillOverwrite)
-            if (plan.isEmpty()) {
-                _uiState.update {
-                    it.copy(
-                        fillApplying = false,
-                        fillModeVisible = false,
-                        fillSelectedId = null,
-                        messageIsError = false,
-                        message = message(UiR.string.metadata_fill_nothing),
-                    )
-                }
-                metadataSource.setMetadataFillCandidates(emptyList())
-                return@launch
-            }
-            plan.forEach { (field, value) -> onFieldChange(field, value) }
-            _uiState.update {
-                it.copy(
-                    fillApplying = false,
-                    fillModeVisible = false,
-                    fillSelectedId = null,
-                    messageIsError = false,
-                    message = environment.quantityText(UiR.plurals.metadata_fill_done, plan.size),
-                )
-            }
-            metadataSource.setMetadataFillCandidates(emptyList())
-        }
-    }
-
-    fun onFillCancel() {
-        _uiState.update { it.copy(fillVisible = false, fillModeVisible = false, fillSelectedId = null) }
-        metadataSource.setMetadataFillCandidates(emptyList())
     }
 
     // 落盘

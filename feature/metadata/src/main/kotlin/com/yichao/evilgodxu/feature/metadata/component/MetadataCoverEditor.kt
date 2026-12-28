@@ -64,7 +64,6 @@ internal fun MetadataCoverEditor(
     onPickCover: () -> Unit,
     onSaveCover: () -> Unit,
     onPickSameAlbum: () -> Unit,
-    onOnlineRefresh: () -> Unit,
     onRemoveCover: () -> Unit,
 ) {
     var showActions by remember { mutableStateOf(false) }
@@ -149,7 +148,6 @@ internal fun MetadataCoverEditor(
             onPick = { showActions = false; onPickCover() },
             onSave = { showActions = false; onSaveCover() },
             onSameAlbum = { showActions = false; onPickSameAlbum() },
-            onOnlineRefresh = { showActions = false; onOnlineRefresh() },
             onRemove = { showActions = false; onRemoveCover() },
             onDismiss = { showActions = false },
         )
@@ -165,7 +163,6 @@ private fun CoverActionDialog(
     onPick: () -> Unit,
     onSave: () -> Unit,
     onSameAlbum: () -> Unit,
-    onOnlineRefresh: () -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -188,12 +185,6 @@ private fun CoverActionDialog(
         onDismiss = onDismiss,
         title = stringResource(R.string.metadata_cover_actions),
     ) {
-        DialogOption(
-            icon = AppIcons.Refresh,
-            label = stringResource(R.string.metadata_cover_online),
-            enabled = !exporting,
-            onClick = onOnlineRefresh,
-        )
         DialogOption(
             icon = AppIcons.Image,
             label = stringResource(R.string.metadata_cover_pick),

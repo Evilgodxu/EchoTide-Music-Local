@@ -16,7 +16,7 @@ import com.yichao.evilgodxu.core.audio.pipeline.hasPlayableAudioTrack
 import com.yichao.evilgodxu.core.common.CrashLogManager
 import com.yichao.evilgodxu.core.common.R as CommonR
 import com.yichao.evilgodxu.core.data.R
-import com.yichao.evilgodxu.core.data.api.stableIdFromString
+import com.yichao.evilgodxu.core.data.library.stableIdFromString
 import com.yichao.evilgodxu.core.data.metadata.EmbeddedTagBackfill
 import com.yichao.evilgodxu.core.data.metadata.MusicEmbeddedTagReader
 import com.yichao.evilgodxu.core.data.settings.isScanVideosEnabled

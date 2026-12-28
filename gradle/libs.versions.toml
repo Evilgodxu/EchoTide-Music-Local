@@ -34,7 +34,6 @@ orgJson = "20261213"
 baselineprofile = "1.5.0"
 benchmarkMacro = "1.5.0"
 uiautomator = "2.4.1"
-robolectric = "4.18.1"
 
 [libraries]
 
@@ -72,12 +71,11 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 
-# 在线音乐搜索网络请求
+# 应用内更新检查网络请求
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 
 # 单测使用真实 org.json 实现，android.jar 中的只有桩
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
-robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 
 # 基准配置与启动配置生成（:baselineprofile 测试模块使用）
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmarkMacro" }

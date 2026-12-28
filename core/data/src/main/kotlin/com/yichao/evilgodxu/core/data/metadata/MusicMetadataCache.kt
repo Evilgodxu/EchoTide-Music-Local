@@ -9,8 +9,8 @@ import android.provider.MediaStore
 import com.yichao.evilgodxu.core.common.CrashLogManager
 import com.yichao.evilgodxu.core.common.ignoreFailure
 import com.yichao.evilgodxu.core.common.sanitizeFileName
-import com.yichao.evilgodxu.core.data.api.encodeReadingBlock
-import com.yichao.evilgodxu.core.data.api.parseWordTimedLrcText
+import com.yichao.evilgodxu.core.data.lyrics.encodeReadingBlock
+import com.yichao.evilgodxu.core.data.lyrics.parseWordTimedLrcText
 import com.yichao.evilgodxu.core.model.LyricLine
 import java.io.File
 

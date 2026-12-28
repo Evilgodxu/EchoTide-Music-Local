@@ -58,8 +58,8 @@ class SpectrumViewModelTest {
     }
 
     @Test
-    fun `在线流不可分析且不触发读取与解码`() = runTest(dispatcher) {
-        val online = localTrack().copy(path = "", audioUri = "https://example.com/a.flac", isOnlinePlay = true)
+    fun `非本地来源不可分析且不触发读取与解码`() = runTest(dispatcher) {
+        val online = localTrack().copy(path = "", audioUri = "https://example.com/a.flac")
         val environment = FakeSpectrumEnvironment()
         val viewModel = SpectrumViewModel(targetTrack = online, environment = environment)
         advanceUntilIdle()

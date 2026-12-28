@@ -237,14 +237,9 @@ private val FORMAT_EXTENSION_NAMES = mapOf(
     "MIDI" to "MIDI",
 )
 
-// 曲库格式分类名，纯在线流归「在线」
+// 曲库格式分类名，按扩展名识别，读不到归「其他」
 fun trackFormatCategory(context: Context, track: MusicTrack): String {
     val extension = track.path.substringAfterLast('.', "").uppercase()
     if (extension.isNotBlank()) return FORMAT_EXTENSION_NAMES[extension] ?: extension
-    val scheme = runCatching { track.audioUri.toUri().scheme }.getOrNull()
-    return if (scheme == "http" || scheme == "https") {
-        context.getString(R.string.library_analysis_online)
-    } else {
-        context.getString(CommonR.string.library_analysis_other)
-    }
+    return context.getString(CommonR.string.library_analysis_other)
 }

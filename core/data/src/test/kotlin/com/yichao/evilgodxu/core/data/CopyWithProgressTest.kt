@@ -1,6 +1,6 @@
 package com.yichao.evilgodxu.core.data
 
-import com.yichao.evilgodxu.core.data.download.copyWithProgress
+import com.yichao.evilgodxu.core.data.library.copyWithProgress
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertArrayEquals

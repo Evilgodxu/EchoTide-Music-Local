@@ -9,10 +9,8 @@ import com.yichao.evilgodxu.core.data.playlist.AlbumOrderStore
 import com.yichao.evilgodxu.core.data.playlist.ArtistOrderStore
 import com.yichao.evilgodxu.core.data.playlist.FavoriteOrderStore
 import com.yichao.evilgodxu.core.data.playlist.PlaylistStore
-import com.yichao.evilgodxu.core.data.proxy.ProxySourceStore
 import com.yichao.evilgodxu.core.data.repository.DataStoreSettingsRepository
 import com.yichao.evilgodxu.core.data.repository.SettingsRepository
-import com.yichao.evilgodxu.core.data.uiplugin.UiPluginRepository
 import com.yichao.evilgodxu.floatingwindow.MiniPlayerController
 import com.yichao.evilgodxu.service.AndroidPlaybackServiceLauncher
 import com.yichao.evilgodxu.update.UpdateStore
@@ -38,10 +36,6 @@ class AppContainer(val application: Application) {
 
     val favoriteOrderStore: FavoriteOrderStore by lazy { FavoriteOrderStore(application, appScope) }
 
-    val proxySourceStore: ProxySourceStore by lazy { ProxySourceStore(application, appScope) }
-
-    val uiPluginRepository: UiPluginRepository by lazy { UiPluginRepository(application, appScope) }
-
     val metadataEnricher: MetadataEnricher by lazy { MetadataEnricher() }
 
     val playlistRefresher: PlaylistRefresher by lazy {
@@ -54,7 +48,6 @@ class AppContainer(val application: Application) {
             persistenceScope = appScope,
             metadataEnricher = metadataEnricher,
             playlistStore = playlistStore,
-            proxySourceStore = proxySourceStore,
             playlistRefresher = playlistRefresher,
             serviceLauncher = AndroidPlaybackServiceLauncher,
         )

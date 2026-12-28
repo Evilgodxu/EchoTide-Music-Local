@@ -15,7 +15,7 @@ import com.yichao.evilgodxu.feature.home.compact.player.PortraitTrackInfoSection
 // 竖屏歌曲信息区接线：工厂在非组合上下文执行，依赖先取出
 @Composable
 internal fun PortraitTrackInfoSectionHost(
-    onOpenOnlineSearch: (String) -> Unit,
+    onOpenSearch: (String) -> Unit,
     onOpenArtistPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -37,7 +37,7 @@ internal fun PortraitTrackInfoSectionHost(
         onRenameRequest = viewModel::onRenameRequest,
         onRenameConfirm = viewModel::onRenameConfirm,
         onRenameCancel = viewModel::onRenameCancel,
-        onOpenOnlineSearch = onOpenOnlineSearch,
+        onOpenSearch = onOpenSearch,
         onOpenArtistPlaylist = onOpenArtistPlaylist,
         modifier = modifier,
     )

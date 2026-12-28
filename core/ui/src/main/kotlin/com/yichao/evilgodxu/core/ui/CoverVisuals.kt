@@ -24,8 +24,8 @@ public class CoverVisuals(
     private val largeCoverLoader: suspend (MusicTrack) -> Bitmap?,
     private val sharedColorProvider: (MusicTrack) -> ArgbColor?,
     private val coverColorDeriver: suspend (Bitmap) -> ArgbColor?,
-    private val remoteCoverPeeker: (String, Int) -> Bitmap?,
-    private val remoteCoverLoader: suspend (String, Int) -> Bitmap?,
+    private val localImagePeeker: (String, Int) -> Bitmap?,
+    private val localImageLoader: suspend (String, Int) -> Bitmap?,
 ) {
     // 封面写盘后自增，取图与取色据此重算
     val revision: Int
@@ -55,9 +55,9 @@ public class CoverVisuals(
 
     suspend fun deriveColor(bitmap: Bitmap): Color? = coverColorDeriver(bitmap)?.let { Color(it.argb) }
 
-    fun peekRemote(url: String, sizePx: Int): Bitmap? = remoteCoverPeeker(url, sizePx)
+    fun peekLocalImage(url: String, sizePx: Int): Bitmap? = localImagePeeker(url, sizePx)
 
-    suspend fun loadRemote(url: String, sizePx: Int): Bitmap? = remoteCoverLoader(url, sizePx)
+    suspend fun loadLocalImage(url: String, sizePx: Int): Bitmap? = localImageLoader(url, sizePx)
 }
 
 public val LocalCoverVisuals = staticCompositionLocalOf<CoverVisuals> {

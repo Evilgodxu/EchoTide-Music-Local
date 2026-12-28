@@ -12,8 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.yichao.evilgodxu.core.data.metadata.TagField
-import com.yichao.evilgodxu.core.model.MusicSearchSource
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
 import com.yichao.evilgodxu.core.ui.PageTopBar
 import com.yichao.evilgodxu.core.ui.WindowSizeClass
 import com.yichao.evilgodxu.feature.metadata.MetadataEditTarget
@@ -47,21 +45,6 @@ internal fun MetadataAssembly(
     onCoverExport: () -> Unit,
     onSameAlbumRequest: () -> Unit,
     onSameAlbumDismiss: () -> Unit,
-    onCoverRefreshOpen: () -> Unit,
-    onCoverRefreshSourceSelected: (MusicSearchSource) -> Unit,
-    onCoverRefreshReload: () -> Unit,
-    onCoverRefreshCandidateSelected: (NeteaseSongSearchResult) -> Unit,
-    onCoverRefreshConfirm: () -> Unit,
-    onCoverRefreshCancel: () -> Unit,
-    onFillOpen: () -> Unit,
-    onFillSourceSelected: (MusicSearchSource) -> Unit,
-    onFillReload: () -> Unit,
-    onFillCandidateSelected: (NeteaseSongSearchResult) -> Unit,
-    onFillOverwriteChange: (Boolean) -> Unit,
-    onFillConfirm: () -> Unit,
-    onFillApply: () -> Unit,
-    onFillModeDismiss: () -> Unit,
-    onFillCancel: () -> Unit,
     onReplayGainCompute: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -95,21 +78,6 @@ internal fun MetadataAssembly(
                 onCoverExport = onCoverExport,
                 onSameAlbumRequest = onSameAlbumRequest,
                 onSameAlbumDismiss = onSameAlbumDismiss,
-                onCoverRefreshOpen = onCoverRefreshOpen,
-                onCoverRefreshSourceSelected = onCoverRefreshSourceSelected,
-                onCoverRefreshReload = onCoverRefreshReload,
-                onCoverRefreshCandidateSelected = onCoverRefreshCandidateSelected,
-                onCoverRefreshConfirm = onCoverRefreshConfirm,
-                onCoverRefreshCancel = onCoverRefreshCancel,
-                onFillOpen = onFillOpen,
-                onFillSourceSelected = onFillSourceSelected,
-                onFillReload = onFillReload,
-                onFillCandidateSelected = onFillCandidateSelected,
-                onFillOverwriteChange = onFillOverwriteChange,
-                onFillConfirm = onFillConfirm,
-                onFillApply = onFillApply,
-                onFillModeDismiss = onFillModeDismiss,
-                onFillCancel = onFillCancel,
                 onReplayGainCompute = onReplayGainCompute,
                 modifier = Modifier
                     .fillMaxSize()

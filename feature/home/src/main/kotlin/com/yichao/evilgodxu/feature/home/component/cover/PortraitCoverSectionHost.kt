@@ -2,7 +2,6 @@ package com.yichao.evilgodxu.feature.home.component.cover
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -34,20 +33,12 @@ internal fun PortraitCoverSectionHost(
         uiState = uiState,
         onOpenMenu = viewModel::onOpenMenu,
         onDismissMenu = viewModel::onDismissMenu,
-        onOnlineCover = viewModel::onOnlineCover,
         onLocalCover = viewModel::onLocalCover,
         onLoadLocalCovers = viewModel::onLoadLocalCovers,
         onSaveCover = viewModel::onSaveCover,
         onLocalCoverSelected = viewModel::onLocalCoverSelected,
         onLocalCoverConfirm = viewModel::onLocalCoverConfirm,
         onLocalCoverCancel = viewModel::onLocalCoverCancel,
-        onCandidateSelected = viewModel::onCandidateSelected,
-        onSourceSelected = viewModel::onSourceSelected,
-        onRefresh = viewModel::onRefresh,
-        onCandidateConfirm = viewModel::onCandidateConfirm,
-        onCandidateCancel = viewModel::onCandidateCancel,
-        onReplaceConfirm = viewModel::onReplaceConfirm,
-        onReplaceCancel = viewModel::onReplaceCancel,
         onDismissSaveFailed = viewModel::onDismissSaveFailed,
         onToastConsumed = viewModel::onToastConsumed,
         topBarInset = topBarInset,

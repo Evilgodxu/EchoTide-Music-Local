@@ -9,17 +9,10 @@ import com.yichao.evilgodxu.core.data.metadata.formatReplayGainDb
 import com.yichao.evilgodxu.core.data.metadata.formatReplayGainPeak
 import com.yichao.evilgodxu.core.model.LyricLine
 import com.yichao.evilgodxu.core.model.LyricReading
-import com.yichao.evilgodxu.core.model.MusicSearchSource
 import com.yichao.evilgodxu.core.model.MusicTrack
-import com.yichao.evilgodxu.core.model.NeteaseSongSearchResult
-import com.yichao.evilgodxu.core.ui.R as ComponentsR
 import com.yichao.evilgodxu.feature.metadata.R
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -36,7 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** 元数据页状态持有者：快照同步、在线候选流程与自动落盘 */
+/** 元数据页状态持有者：自动落盘、同专辑封面与增益计算 */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MetadataViewModelTest {
 
@@ -67,73 +60,6 @@ class MetadataViewModelTest {
         albumId = 0L,
         albumName = album,
     )
-
-    private fun onlineTrack() = MusicTrack(
-        id = 2L,
-        path = "",
-        audioUri = "https://example.com/a.flac",
-        title = "在线",
-        artist = "歌手",
-        duration = 1_000L,
-        albumId = 0L,
-        isOnlinePlay = true,
-    )
-
-    private fun candidate(
-        id: Long = 9L,
-        title: String = "候选标题",
-        artist: String = "候选歌手",
-    ) = NeteaseSongSearchResult(id = id, title = title, artist = artist, coverUrl = null)
-
-    @Test
-    fun `初始状态合并播放侧快照并在源变化时同步`() = runTest(dispatcher) {
-        val track = localTrack()
-        val cover = candidate(id = 1L)
-        val fill = candidate(id = 2L)
-        val source = FakeMetadataSource(track).apply {
-            state.value = MetadataPlaybackSnapshot(
-                targetTrack = track,
-                isCoverSearching = true,
-                coverCandidates = listOf(cover),
-                coverRefreshSource = MusicSearchSource.QQ,
-                isMetadataFillSearching = true,
-                metadataFillCandidates = listOf(fill),
-                metadataFillSource = MusicSearchSource.KUGOU,
-            )
-        }
-        val viewModel = MetadataViewModel(source, FakeMetadataEnvironment())
-        runCurrent()
-
-        assertEquals(track, viewModel.uiState.value.targetTrack)
-        assertTrue(viewModel.uiState.value.isCoverSearching)
-        assertEquals(listOf(cover), viewModel.uiState.value.coverCandidates)
-        assertEquals(MusicSearchSource.QQ, viewModel.uiState.value.coverRefreshSource)
-        assertTrue(viewModel.uiState.value.isMetadataFillSearching)
-        assertEquals(listOf(fill), viewModel.uiState.value.metadataFillCandidates)
-        assertEquals(MusicSearchSource.KUGOU, viewModel.uiState.value.metadataFillSource)
-
-        source.state.value = source.state.value.copy(
-            isCoverSearching = false,
-            coverCandidates = emptyList(),
-            isMetadataFillSearching = false,
-        )
-        runCurrent()
-
-        assertFalse(viewModel.uiState.value.isCoverSearching)
-        assertTrue(viewModel.uiState.value.coverCandidates.isEmpty())
-        assertFalse(viewModel.uiState.value.isMetadataFillSearching)
-    }
-
-    @Test
-    fun `在线流目标曲目不可编辑且不读取标签`() = runTest(dispatcher) {
-        val environment = FakeMetadataEnvironment()
-        val viewModel = MetadataViewModel(FakeMetadataSource(onlineTrack()), environment)
-        runCurrent()
-
-        assertFalse(viewModel.uiState.value.editable)
-        assertFalse(viewModel.uiState.value.loading)
-        assertEquals(0, environment.loadCalls)
-    }
 
     @Test
     fun `目标曲目缺失时直接结束加载态`() = runTest(dispatcher) {
@@ -604,266 +530,6 @@ class MetadataViewModelTest {
     }
 
     @Test
-    fun `打开封面刷新按当前平台搜索候选`() = runTest(dispatcher) {
-        val track = localTrack()
-        val source = FakeMetadataSource(track).apply {
-            state.update { it.copy(coverRefreshSource = MusicSearchSource.QQ) }
-        }
-        val viewModel = MetadataViewModel(source, FakeMetadataEnvironment())
-        runCurrent()
-
-        viewModel.onCoverRefreshOpen()
-        runCurrent()
-
-        assertTrue(viewModel.uiState.value.coverRefreshVisible)
-        assertEquals(listOf(track to MusicSearchSource.QQ), source.searchedCovers)
-    }
-
-    @Test
-    fun `切换封面平台写入来源并重搜，同平台忽略`() = runTest(dispatcher) {
-        val track = localTrack()
-        val source = FakeMetadataSource(track)
-        val viewModel = MetadataViewModel(source, FakeMetadataEnvironment())
-        runCurrent()
-
-        viewModel.onCoverRefreshSourceSelected(MusicSearchSource.KUGOU)
-        runCurrent()
-        assertEquals(MusicSearchSource.KUGOU, source.state.value.coverRefreshSource)
-        assertEquals(1, source.searchedCovers.size)
-
-        viewModel.onCoverRefreshSourceSelected(MusicSearchSource.KUGOU)
-        runCurrent()
-        assertEquals(1, source.searchedCovers.size)
-
-        viewModel.onCoverRefreshReload()
-        runCurrent()
-        assertEquals(track to MusicSearchSource.KUGOU, source.searchedCovers.last())
-    }
-
-    @Test
-    fun `确认封面候选写入后回填封面并关闭`() = runTest(dispatcher) {
-        val track = localTrack()
-        val refreshed = byteArrayOf(5, 6)
-        val picked = candidate(id = 3L)
-        val source = FakeMetadataSource(track).apply {
-            state.update { it.copy(coverCandidates = listOf(picked)) }
-        }
-        val environment = FakeMetadataEnvironment().apply { coversByTrack[track.id] = refreshed }
-        val viewModel = MetadataViewModel(source, environment)
-        runCurrent()
-        viewModel.onCoverRefreshOpen()
-        runCurrent()
-
-        viewModel.onCoverRefreshCandidateSelected(picked)
-        assertEquals(picked.id, viewModel.uiState.value.coverRefreshSelectedId)
-        viewModel.onCoverRefreshConfirm()
-        runCurrent()
-
-        assertEquals(1, source.applyCalls)
-        assertFalse(viewModel.uiState.value.coverRefreshVisible)
-        assertNull(viewModel.uiState.value.coverRefreshSelectedId)
-        assertFalse(viewModel.uiState.value.coverRefreshSaving)
-        assertFalse(viewModel.uiState.value.messageIsError)
-        assertEquals("str-${R.string.metadata_cover_refresh_done}", viewModel.uiState.value.message)
-        assertArrayEquals(refreshed, viewModel.uiState.value.coverBytes!!)
-    }
-
-    @Test
-    fun `确认封面候选失败保留对话框并提示错误`() = runTest(dispatcher) {
-        val track = localTrack()
-        val picked = candidate(id = 3L)
-        val source = FakeMetadataSource(track).apply {
-            state.update { it.copy(coverCandidates = listOf(picked)) }
-            applyResult = false
-        }
-        val viewModel = MetadataViewModel(source, FakeMetadataEnvironment())
-        runCurrent()
-        viewModel.onCoverRefreshOpen()
-        runCurrent()
-        viewModel.onCoverRefreshCandidateSelected(picked)
-
-        viewModel.onCoverRefreshConfirm()
-        runCurrent()
-
-        assertTrue(viewModel.uiState.value.coverRefreshVisible)
-        assertFalse(viewModel.uiState.value.coverRefreshSaving)
-        assertTrue(viewModel.uiState.value.messageIsError)
-        assertEquals("str-${R.string.metadata_cover_refresh_failed}", viewModel.uiState.value.message)
-    }
-
-    @Test
-    fun `取消封面刷新关闭对话框并清空候选`() = runTest(dispatcher) {
-        val source = FakeMetadataSource(localTrack()).apply {
-            state.update { it.copy(coverCandidates = listOf(candidate())) }
-        }
-        val viewModel = MetadataViewModel(source, FakeMetadataEnvironment())
-        runCurrent()
-        viewModel.onCoverRefreshOpen()
-        runCurrent()
-
-        viewModel.onCoverRefreshCancel()
-
-        assertFalse(viewModel.uiState.value.coverRefreshVisible)
-        assertTrue(source.state.value.coverCandidates.isEmpty())
-    }
-
-    @Test
-    fun `打开补全按当前平台搜索候选`() = runTest(dispatcher) {
-        val track = localTrack()
-        val source = FakeMetadataSource(track).apply {
-            state.update { it.copy(metadataFillSource = MusicSearchSource.QQ) }
-        }
-        val viewModel = MetadataViewModel(source, FakeMetadataEnvironment())
-        runCurrent()
-
-        viewModel.onFillOpen()
-        runCurrent()
-
-        assertTrue(viewModel.uiState.value.fillVisible)
-        assertEquals(listOf(track to MusicSearchSource.QQ), source.searchedMetadata)
-    }
-
-    @Test
-    fun `切换补全平台写入来源并重搜，同平台忽略`() = runTest(dispatcher) {
-        val track = localTrack()
-        val source = FakeMetadataSource(track)
-        val viewModel = MetadataViewModel(source, FakeMetadataEnvironment())
-        runCurrent()
-
-        viewModel.onFillSourceSelected(MusicSearchSource.KUWO)
-        runCurrent()
-        assertEquals(MusicSearchSource.KUWO, source.state.value.metadataFillSource)
-        assertEquals(1, source.searchedMetadata.size)
-
-        viewModel.onFillSourceSelected(MusicSearchSource.KUWO)
-        runCurrent()
-        assertEquals(1, source.searchedMetadata.size)
-
-        viewModel.onFillReload()
-        runCurrent()
-        assertEquals(track to MusicSearchSource.KUWO, source.searchedMetadata.last())
-    }
-
-    @Test
-    fun `候选确认进入补全方式，取消回到候选并清空`() = runTest(dispatcher) {
-        val picked = candidate(id = 4L)
-        val source = FakeMetadataSource(localTrack()).apply {
-            state.update { it.copy(metadataFillCandidates = listOf(picked)) }
-        }
-        val viewModel = MetadataViewModel(source, FakeMetadataEnvironment())
-        runCurrent()
-        viewModel.onFillOpen()
-        runCurrent()
-
-        // 未选候选不进入方式选择
-        viewModel.onFillConfirm()
-        assertFalse(viewModel.uiState.value.fillModeVisible)
-
-        viewModel.onFillCandidateSelected(picked)
-        viewModel.onFillConfirm()
-        assertFalse(viewModel.uiState.value.fillVisible)
-        assertTrue(viewModel.uiState.value.fillModeVisible)
-
-        viewModel.onFillModeDismiss()
-        assertFalse(viewModel.uiState.value.fillModeVisible)
-        assertTrue(viewModel.uiState.value.fillVisible)
-
-        viewModel.onFillConfirm()
-        viewModel.onFillCancel()
-
-        assertFalse(viewModel.uiState.value.fillVisible)
-        assertFalse(viewModel.uiState.value.fillModeVisible)
-        assertNull(viewModel.uiState.value.fillSelectedId)
-        assertTrue(source.state.value.metadataFillCandidates.isEmpty())
-    }
-
-    @Test
-    fun `应用补全写入字段并按数量提示`() = runTest(dispatcher) {
-        val picked = candidate(id = 4L).copy(trackNumber = 3, copyright = "厂牌")
-        val track = localTrack()
-        val source = FakeMetadataSource(track).apply {
-            state.update { it.copy(metadataFillCandidates = listOf(picked)) }
-        }
-        val environment = FakeMetadataEnvironment()
-        val viewModel = MetadataViewModel(source, environment)
-        runCurrent()
-        viewModel.onFillOpen()
-        runCurrent()
-        viewModel.onFillCandidateSelected(picked)
-        viewModel.onFillConfirm()
-
-        viewModel.onFillApply()
-        runCurrent()
-
-        val state = viewModel.uiState.value
-        assertEquals("3", state.value(TagField.TRACK_NUMBER))
-        assertEquals("厂牌", state.value(TagField.COPYRIGHT))
-        assertFalse(state.fillApplying)
-        assertFalse(state.fillModeVisible)
-        assertNull(state.fillSelectedId)
-        assertFalse(state.messageIsError)
-        // 已有标题与歌手不被覆盖，只补空项
-        assertEquals("曲目", state.value(TagField.TITLE))
-        assertEquals("qty-${ComponentsR.plurals.metadata_fill_done}-2", state.message)
-        assertTrue(source.state.value.metadataFillCandidates.isEmpty())
-        advanceUntilIdle()
-    }
-
-    @Test
-    fun `补全无新字段时提示并清空候选`() = runTest(dispatcher) {
-        val picked = candidate(id = 4L).copy(title = "曲目", artist = "歌手")
-        val source = FakeMetadataSource(localTrack()).apply {
-            state.update { it.copy(metadataFillCandidates = listOf(picked)) }
-        }
-        val viewModel = MetadataViewModel(source, FakeMetadataEnvironment())
-        runCurrent()
-        viewModel.onFillOpen()
-        runCurrent()
-        viewModel.onFillCandidateSelected(picked)
-        viewModel.onFillConfirm()
-
-        viewModel.onFillApply()
-        runCurrent()
-
-        val state = viewModel.uiState.value
-        assertFalse(state.fillApplying)
-        assertFalse(state.fillModeVisible)
-        assertNull(state.fillSelectedId)
-        assertFalse(state.messageIsError)
-        assertEquals("str-${ComponentsR.string.metadata_fill_nothing}", state.message)
-        assertTrue(source.state.value.metadataFillCandidates.isEmpty())
-    }
-
-    @Test
-    fun `补全应用进行中忽略重复触发`() = runTest(dispatcher) {
-        val picked = candidate(id = 4L).copy(trackNumber = 3)
-        val gate = CompletableDeferred<Unit>()
-        val source = FakeMetadataSource(localTrack()).apply {
-            state.update { it.copy(metadataFillCandidates = listOf(picked)) }
-        }
-        val environment = FakeMetadataEnvironment().apply { enrichGate = gate }
-        val viewModel = MetadataViewModel(source, environment)
-        runCurrent()
-        viewModel.onFillOpen()
-        runCurrent()
-        viewModel.onFillCandidateSelected(picked)
-        viewModel.onFillConfirm()
-
-        viewModel.onFillApply()
-        runCurrent()
-        assertTrue(viewModel.uiState.value.fillApplying)
-        viewModel.onFillApply()
-        runCurrent()
-        assertEquals(1, environment.enrichCalls)
-
-        gate.complete(Unit)
-        runCurrent()
-        assertFalse(viewModel.uiState.value.fillApplying)
-        assertEquals("3", viewModel.uiState.value.value(TagField.TRACK_NUMBER))
-        advanceUntilIdle()
-    }
-
-    @Test
     fun `增益计算成功回填三项并标记已算`() = runTest(dispatcher) {
         val measurement = ReplayGainMeasurement(loudnessLufs = -14.0, gainDb = -3.5, peak = 0.98)
         val environment = FakeMetadataEnvironment().apply { replayGain = measurement }
@@ -902,51 +568,14 @@ class MetadataViewModelTest {
 }
 
 private class FakeMetadataSource(track: MusicTrack?) : MetadataSource {
-    val state = MutableStateFlow(MetadataPlaybackSnapshot(targetTrack = track))
+    var currentTrack: MusicTrack? = track
     var allTracksList: List<MusicTrack> = listOfNotNull(track)
-    val searchedCovers = mutableListOf<Pair<MusicTrack, MusicSearchSource>>()
-    val searchedMetadata = mutableListOf<Pair<MusicTrack, MusicSearchSource>>()
     val written = mutableListOf<Pair<MusicTrack, Boolean>>()
     val playbackBlocks = mutableListOf<suspend () -> Unit>()
-    var applyResult = true
-    var applyCalls = 0
 
-    override fun snapshot(): MetadataPlaybackSnapshot = state.value
-
-    override fun observe(): Flow<MetadataPlaybackSnapshot> = state
-
-    override fun track(): MusicTrack? = state.value.targetTrack
+    override fun track(): MusicTrack? = currentTrack
 
     override fun allTracks(): List<MusicTrack> = allTracksList
-
-    override fun setCoverRefreshSource(source: MusicSearchSource) {
-        state.update { it.copy(coverRefreshSource = source) }
-    }
-
-    override fun setCoverCandidates(candidates: List<NeteaseSongSearchResult>) {
-        state.update { it.copy(coverCandidates = candidates) }
-    }
-
-    override fun setMetadataFillSource(source: MusicSearchSource) {
-        state.update { it.copy(metadataFillSource = source) }
-    }
-
-    override fun setMetadataFillCandidates(candidates: List<NeteaseSongSearchResult>) {
-        state.update { it.copy(metadataFillCandidates = candidates) }
-    }
-
-    override suspend fun searchCoverCandidates(track: MusicTrack, source: MusicSearchSource) {
-        searchedCovers += track to source
-    }
-
-    override suspend fun applyCoverCandidate(track: MusicTrack, candidate: NeteaseSongSearchResult): Boolean {
-        applyCalls++
-        return applyResult
-    }
-
-    override suspend fun searchMetadataCandidates(track: MusicTrack, source: MusicSearchSource) {
-        searchedMetadata += track to source
-    }
 
     override suspend fun onTrackWritten(track: MusicTrack, coverChanged: Boolean) {
         written += track to coverChanged
@@ -964,10 +593,7 @@ private class FakeMetadataEnvironment : MetadataEnvironment {
     var saveResult = true
     var savedLyricsPath: String? = null
     var replayGain: ReplayGainMeasurement? = null
-    var detailedCandidate: NeteaseSongSearchResult? = null
-    var enrichGate: CompletableDeferred<Unit>? = null
     var loadCalls = 0
-    var enrichCalls = 0
     val exported = mutableListOf<MusicTrack>()
     val saves = mutableListOf<SavedBatch>()
     val savedLyrics = mutableListOf<Pair<String, List<LyricLine>>>()
@@ -996,15 +622,7 @@ private class FakeMetadataEnvironment : MetadataEnvironment {
 
     override suspend fun analyzeReplayGain(track: MusicTrack): ReplayGainMeasurement? = replayGain
 
-    override suspend fun enrichCandidate(candidate: NeteaseSongSearchResult): NeteaseSongSearchResult {
-        enrichCalls++
-        enrichGate?.await()
-        return detailedCandidate ?: candidate
-    }
-
     override fun text(resId: Int): String = "str-$resId"
-
-    override fun quantityText(resId: Int, count: Int): String = "qty-$resId-$count"
 }
 
 private class SavedBatch(

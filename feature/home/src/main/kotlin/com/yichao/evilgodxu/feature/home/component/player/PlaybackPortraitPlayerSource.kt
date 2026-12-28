@@ -2,7 +2,7 @@ package com.yichao.evilgodxu.feature.home.component.player
 
 import android.content.Context
 import android.net.Uri
-import com.yichao.evilgodxu.core.data.panel.applyLocalLyrics
+import com.yichao.evilgodxu.core.data.metadata.applyLocalLyrics
 import com.yichao.evilgodxu.core.data.playback.state.MusicPlaybackState
 import com.yichao.evilgodxu.core.ui.observeSnapshot
 import kotlinx.coroutines.flow.Flow

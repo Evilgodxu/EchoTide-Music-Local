@@ -9,7 +9,6 @@ import com.yichao.evilgodxu.core.data.metadata.ThumbnailDiskCache
 import com.yichao.evilgodxu.core.data.persistence.PersistedData
 import com.yichao.evilgodxu.core.data.persistence.StoragePaths
 import com.yichao.evilgodxu.core.data.persistence.UPDATE_STORE
-import com.yichao.evilgodxu.core.data.playback.search.SEARCH_HISTORY_STORE
 import com.yichao.evilgodxu.core.data.playback.store.BOOT_MIRROR_STORE
 import com.yichao.evilgodxu.core.data.playback.store.PLAYBACK_QUEUE_STORE
 import com.yichao.evilgodxu.core.data.playback.store.RECENT_PLAYED_STORE
@@ -17,11 +16,8 @@ import com.yichao.evilgodxu.core.data.playlist.ALBUM_ORDER_STORE
 import com.yichao.evilgodxu.core.data.playlist.ARTIST_ORDER_STORE
 import com.yichao.evilgodxu.core.data.playlist.FAVORITE_ORDER_STORE
 import com.yichao.evilgodxu.core.data.playlist.PLAYLISTS_STORE
-import com.yichao.evilgodxu.core.data.proxy.PROXY_SOURCE_STORE
 import com.yichao.evilgodxu.core.data.settings.MINI_PLAYER_LAYOUT_STORE
 import com.yichao.evilgodxu.core.data.settings.SETTINGS_STORE
-import com.yichao.evilgodxu.core.data.uiplugin.UI_PLUGIN_STORE
-import com.yichao.evilgodxu.core.data.uiplugin.uiPluginPackagesRoot
 import java.io.File
 
 /** 存储页分组：按用途划分，界面按此顺序成卡 */
@@ -62,7 +58,7 @@ enum class StorageCategory(val group: StorageGroup, val clearable: Boolean) {
     /** 列表与歌单缩略图 */
     COVER_THUMBNAIL(StorageGroup.IMAGE, true),
 
-    /** 在线曲目落盘音频 */
+    /** 外部导入音频落盘 */
     AUDIO(StorageGroup.MEDIA, true),
 
     /** 歌词缓存 */
@@ -83,9 +79,6 @@ enum class StorageCategory(val group: StorageGroup, val clearable: Boolean) {
     /** 最近播放记录 */
     RECENT_PLAYED(StorageGroup.PLAYBACK, false),
 
-    /** 搜索历史 */
-    SEARCH_HISTORY(StorageGroup.PLAYBACK, true),
-
     /** 播放列表缓存：上次播放队列的快照 */
     PLAY_QUEUE(StorageGroup.PLAYBACK, false),
 
@@ -104,9 +97,6 @@ enum class StorageCategory(val group: StorageGroup, val clearable: Boolean) {
     /** 专辑页曲序 */
     ALBUM_ORDER(StorageGroup.LIBRARY, false),
 
-    /** 代理音源 */
-    PROXY_SOURCE(StorageGroup.LIBRARY, false),
-
     /** 设置与播放状态及背景取色 */
     SETTINGS(StorageGroup.SETTINGS, false),
 
@@ -115,9 +105,6 @@ enum class StorageCategory(val group: StorageGroup, val clearable: Boolean) {
 
     /** 待更新信息 */
     UPDATE_INFO(StorageGroup.SETTINGS, false),
-
-    /** 第三方 UI 插件索引与包文件 */
-    UI_PLUGIN(StorageGroup.SETTINGS, false),
 
     /** 缓存目录里未登记的产出 */
     RESIDUE_CACHE(StorageGroup.UNCLAIMED, true),
@@ -136,7 +123,6 @@ enum class StorageCategory(val group: StorageGroup, val clearable: Boolean) {
 val QUICK_CLEAR_CATEGORIES: Set<StorageCategory> = setOf(
     StorageCategory.LOG,
     StorageCategory.UPDATE_PACKAGE,
-    StorageCategory.SEARCH_HISTORY,
     StorageCategory.RESIDUE_CACHE,
     StorageCategory.RESIDUE_PRIVATE,
     StorageCategory.RESIDUE_EXTERNAL,
@@ -205,21 +191,16 @@ object StorageRegistry {
         locations(StorageCategory.PROFILE_INSTALL) { context -> profileFiles(context) },
         // 以下为具名持久化数据
         persisted(StorageCategory.RECENT_PLAYED, RECENT_PLAYED_STORE),
-        persisted(StorageCategory.SEARCH_HISTORY, SEARCH_HISTORY_STORE),
         persisted(StorageCategory.PLAY_QUEUE, PLAYBACK_QUEUE_STORE),
         persisted(StorageCategory.BOOT_MIRROR, BOOT_MIRROR_STORE),
         persisted(StorageCategory.PLAYLIST, PLAYLISTS_STORE),
         persisted(StorageCategory.FAVORITE_ORDER, FAVORITE_ORDER_STORE),
         persisted(StorageCategory.ARTIST_ORDER, ARTIST_ORDER_STORE),
         persisted(StorageCategory.ALBUM_ORDER, ALBUM_ORDER_STORE),
-        persisted(StorageCategory.PROXY_SOURCE, PROXY_SOURCE_STORE),
         // 设置与播放状态同一文件
         persisted(StorageCategory.SETTINGS, SETTINGS_STORE),
         persisted(StorageCategory.MINI_PLAYER_LAYOUT, MINI_PLAYER_LAYOUT_STORE),
         persisted(StorageCategory.UPDATE_INFO, UPDATE_STORE),
-        StorageEntry(StorageCategory.UI_PLUGIN, persisted = UI_PLUGIN_STORE) { context ->
-            listOf(UI_PLUGIN_STORE.locate(context), uiPluginPackagesRoot(context))
-        },
     )
 
     /**

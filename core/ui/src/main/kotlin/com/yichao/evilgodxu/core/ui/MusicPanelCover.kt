@@ -76,7 +76,6 @@ public fun AlbumArt(
 @Composable
 public fun CoverContextMenu(
     visible: Boolean,
-    onOnlineCover: () -> Unit,
     onLocalCover: () -> Unit,
     onSaveCover: () -> Unit,
     onDismiss: () -> Unit,
@@ -98,15 +97,6 @@ public fun CoverContextMenu(
                 ),
             ) {
                 Row(horizontalArrangement = Arrangement.Center) {
-                    Surface(shape = RoundedCornerShape(6.dp), color = Color.Transparent, onClick = onOnlineCover) {
-                        Text(
-                            text = stringResource(R.string.music_panel_online_cover),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                        )
-                    }
                     Surface(shape = RoundedCornerShape(6.dp), color = Color.Transparent, onClick = onLocalCover) {
                         Text(
                             text = stringResource(R.string.music_panel_local_cover),
