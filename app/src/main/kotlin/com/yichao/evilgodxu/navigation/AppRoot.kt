@@ -166,7 +166,6 @@ private fun OverlayPage(
     }
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
         when (destination) {
-            is Home -> Unit
             is Settings -> SettingsHost(container = container, onBack = onBack)
             is Spectrum -> SpectrumScreen(
                 trackId = destination.trackId,

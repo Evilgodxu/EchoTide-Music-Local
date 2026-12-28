@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -22,15 +21,12 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.yichao.evilgodxu.R
 import com.yichao.evilgodxu.core.permission.PermissionReturnMonitor
 import com.yichao.evilgodxu.core.permission.PermissionType
 import com.yichao.evilgodxu.core.permission.allFilesAccessIntent
 import com.yichao.evilgodxu.core.permission.hasAllFilesAccess
-import com.yichao.evilgodxu.core.ui.R as UiR
 import com.yichao.evilgodxu.core.ui.theme.SystemBarAppearance
 import com.yichao.evilgodxu.core.ui.theme.SystemBarTarget
 import com.yichao.evilgodxu.core.ui.theme.systemBarTargetFor

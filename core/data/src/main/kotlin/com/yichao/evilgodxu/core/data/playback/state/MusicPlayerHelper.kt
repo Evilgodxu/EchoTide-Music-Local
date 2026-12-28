@@ -254,29 +254,6 @@ private fun playTrackAtPosition(state: MusicPlaybackState, positionMs: Long) {
     state.playbackScope.launch { playTrackAt(context, state, index, clearQueue = false) }
 }
 
-/** 就地替换队列中该曲的项，不重建时间线；返回是否已无旧项 */
-suspend fun replaceLoadedTrackSource(state: MusicPlaybackState, track: MusicTrack): Boolean =
-    withContext(Dispatchers.Main) {
-        val engine = state.nativeEngine ?: return@withContext true
-        var currentStillOld = false
-        var changed = false
-        val updated = engine.loadedItems.map { loaded ->
-            if (loaded.mediaId != track.id.toString()) return@map loaded
-            if (loaded.mediaId == engine.currentMediaId) {
-                // 当前项由调用方按进度换源，这里不动
-                currentStillOld = true
-                return@map loaded
-            }
-            changed = true
-            toQueueItem(track)
-        }
-        if (changed) {
-            engine.replaceEntries(updated)
-            state.cachedQueueItems = null
-        }
-        !currentStillOld
-    }
-
 /** 元数据变更后刷新队列同名项，只换元数据不重建 */
 suspend fun refreshLoadedTrackMetadata(state: MusicPlaybackState, track: MusicTrack) =
     withContext(Dispatchers.Main) {
@@ -293,35 +270,4 @@ suspend fun refreshLoadedTrackMetadata(state: MusicPlaybackState, track: MusicTr
             engine.replaceEntries(updated)
             state.cachedQueueItems = null
         }
-    }
-
-/** 当前项就地换成新无损文件并按原进度续播；返回是否生效 */
-suspend fun swapCurrentSourceToUri(state: MusicPlaybackState, index: Int, positionMs: Long): Boolean =
-    withContext(Dispatchers.Main) {
-        val engine = state.nativeEngine ?: return@withContext false
-        val track = state.playlist.getOrNull(index) ?: return@withContext false
-        val playerIndex = engine.loadedIndex
-        if (playerIndex < 0) return@withContext false
-        val current = engine.loadedItems.getOrNull(playerIndex) ?: return@withContext false
-        // 播放器已离开目标曲，替换会落错项
-        if (engine.currentMediaId != track.id.toString()) return@withContext false
-        val newItem = toQueueItem(track)
-        if (current.uri == newItem.uri) {
-            return@withContext false
-        }
-        // 保持播放意图
-        val wasPlaying = engine.isPlaying || engine.playWhenReady
-        val resumePosition = positionMs.coerceAtLeast(0L)
-        // 记锚点防进度清 0 再回填
-        state.resumeAnchorPosition = if (resumePosition > 0L) resumePosition else -1L
-        state.resumeAnchorTrackId = if (resumePosition > 0L) track.id else -1L
-        // 在播放作用域执行，调用方取消不中断
-        state.playbackScope.launch {
-            val updated = engine.loadedItems.toMutableList()
-            if (playerIndex in updated.indices) updated[playerIndex] = newItem
-            engine.replaceEntries(updated)
-            if (resumePosition > 0L) engine.seekToMs(resumePosition)
-            if (wasPlaying) engine.setPlayWhenReady(true) else engine.pause()
-        }.join()
-        true
     }
