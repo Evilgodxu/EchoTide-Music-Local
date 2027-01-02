@@ -2,6 +2,7 @@ package com.yichao.evilgodxu.core.data.playback.audio
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,5 +24,15 @@ class AudioSignalPathStateTest {
 
         state.clearChainReadings()
         assertFalse(state.volumeGainApplied)
+    }
+
+    @Test
+    fun `独占音量变化推进序号供界面重读`() {
+        val state = newState()
+        val before = state.state.value.exclusiveVolumeRevision
+
+        state.recordExclusiveVolumeChanged()
+
+        assertEquals(before + 1, state.state.value.exclusiveVolumeRevision)
     }
 }
