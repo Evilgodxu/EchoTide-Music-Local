@@ -6,34 +6,41 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yichao.evilgodxu.core.ui.LocalScreenActive
 import com.yichao.evilgodxu.core.ui.SEARCH_BAR_BORDER_ALPHA
 import com.yichao.evilgodxu.core.ui.SEARCH_BAR_FILL_ALPHA
 import com.yichao.evilgodxu.core.ui.SearchInputBar
 import com.yichao.evilgodxu.core.ui.verticalListEdgeFade
 import com.yichao.evilgodxu.feature.home.R
+import com.yichao.evilgodxu.feature.home.component.player.rememberVirtualNavigationBarEnabled
 import com.yichao.evilgodxu.feature.home.component.playlist.PlaylistTrackRow
 
-// 本地搜索面板：输入框 + 本地曲库过滤结果
+// 本地搜索面板：结果列表在上，搜索框沉到底部拇指区
 @Composable
 internal fun LocalSearchPanel(
     uiState: LocalSearchUiState,
@@ -44,36 +51,43 @@ internal fun LocalSearchPanel(
     onToggleFavorite: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    // 离开搜索页即收起键盘并释放焦点，避免键盘跟到播放页
+    val screenActive = LocalScreenActive.current
+    LaunchedEffect(screenActive) {
+        if (!screenActive) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        }
+    }
+    // 键盘只压缩上方结果区，把底部搜索框抬到键盘上方；底部留白与播放页控制栏图标下沿对齐
+    val density = LocalDensity.current
+    val hasVirtualNavigationBar = rememberVirtualNavigationBarEnabled()
+    val navigationBarBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    val bottomClearance = searchBottomClearance(hasVirtualNavigationBar, navigationBarBottom, imeBottom)
     Column(
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
+            .windowInsetsPadding(WindowInsets.ime),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
-        ) {
-            SearchInputBar(
-                placeholder = stringResource(R.string.music_panel_search_placeholder),
-                query = uiState.query,
-                onQueryChange = onQueryChange,
-                onFocusChanged = {},
-                fillColor = Color.White.copy(alpha = SEARCH_BAR_FILL_ALPHA),
-                borderColor = Color.White.copy(alpha = SEARCH_BAR_BORDER_ALPHA),
-                textColor = Color.White,
-                hintColor = Color.White.copy(alpha = 0.6f),
-            )
-        }
         when {
-            uiState.query.isBlank() -> CenteredHint(stringResource(R.string.music_panel_search_empty_hint))
-            !uiState.hasResults -> CenteredHint(stringResource(R.string.music_panel_search_no_results))
+            uiState.query.isBlank() -> CenteredHint(
+                text = stringResource(R.string.music_panel_search_empty_hint),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            !uiState.hasResults -> CenteredHint(
+                text = stringResource(R.string.music_panel_search_no_results),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
             else -> LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .weight(1f)
                     .padding(horizontal = 12.dp)
                     .verticalListEdgeFade(),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (uiState.tracks.isNotEmpty()) {
@@ -130,12 +144,29 @@ internal fun LocalSearchPanel(
                 }
             }
         }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+        ) {
+            SearchInputBar(
+                placeholder = stringResource(R.string.music_panel_search_placeholder),
+                query = uiState.query,
+                onQueryChange = onQueryChange,
+                onFocusChanged = {},
+                fillColor = Color.White.copy(alpha = SEARCH_BAR_FILL_ALPHA),
+                borderColor = Color.White.copy(alpha = SEARCH_BAR_BORDER_ALPHA),
+                textColor = Color.White,
+                hintColor = Color.White.copy(alpha = 0.6f),
+            )
+        }
+        Spacer(modifier = Modifier.height(bottomClearance))
     }
 }
 
 @Composable
-private fun CenteredHint(text: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+private fun CenteredHint(text: String, modifier: Modifier = Modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Text(
             text = text,
             color = Color.White.copy(alpha = 0.6f),
